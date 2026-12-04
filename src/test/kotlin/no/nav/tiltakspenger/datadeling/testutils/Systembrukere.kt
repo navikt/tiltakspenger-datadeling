@@ -4,6 +4,7 @@ import no.nav.tiltakspenger.datadeling.Systembruker
 import no.nav.tiltakspenger.datadeling.Systembrukerrolle
 import no.nav.tiltakspenger.datadeling.Systembrukerroller
 import no.nav.tiltakspenger.libs.auth.test.core.JwtGenerator
+import no.nav.tiltakspenger.libs.texas.client.TexasClientFake
 
 /**
  * Rollenavnet slik det står i `roles`-claimet i Entra ID-tokenet.
@@ -14,6 +15,18 @@ fun Systembrukerrolle.tokenrolle(): String = when (this) {
     Systembrukerrolle.LES_VEDTAK -> "les-vedtak"
     Systembrukerrolle.LES_BEHANDLING -> "les-behandling"
     Systembrukerrolle.LES_MELDEKORT -> "les-meldekort"
+}
+
+/**
+ * Registrerer [systembruker] i texas-faken for [token], med rollene mappet til Entra ID-rollenavn.
+ */
+fun TexasClientFake.leggTilSystembruker(token: String, systembruker: Systembruker) {
+    leggTilSystembruker(
+        token = token,
+        roller = systembruker.roller.value.map { it.tokenrolle() },
+        klientnavn = systembruker.klientnavn,
+        klientId = systembruker.klientId,
+    )
 }
 
 /**

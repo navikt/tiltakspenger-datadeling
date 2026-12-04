@@ -11,11 +11,11 @@ import io.ktor.server.application.ApplicationStopping
 import io.ktor.server.application.ServerReady
 import io.ktor.server.testing.testApplication
 import no.nav.tiltakspenger.datadeling.testutils.TestApplicationContextMedInMemoryDb
-import no.nav.tiltakspenger.datadeling.testutils.TexasClientFake
 import no.nav.tiltakspenger.libs.common.TikkendeKlokke
 import no.nav.tiltakspenger.libs.ktor.common.oppstart.Bakgrunnsprosessoppsett
 import no.nav.tiltakspenger.libs.ktor.common.oppstart.Readiness
 import no.nav.tiltakspenger.libs.ktor.common.oppstart.konfigurerOppstart
+import no.nav.tiltakspenger.libs.texas.client.TexasClientFake
 import org.junit.jupiter.api.Test
 
 /**

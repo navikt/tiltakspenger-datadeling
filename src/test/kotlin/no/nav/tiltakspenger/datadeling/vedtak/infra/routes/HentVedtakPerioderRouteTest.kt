@@ -19,6 +19,7 @@ import no.nav.tiltakspenger.datadeling.testdata.VedtakMother
 import no.nav.tiltakspenger.datadeling.testutils.TestApplicationContext
 import no.nav.tiltakspenger.datadeling.testutils.configureTestApplication
 import no.nav.tiltakspenger.datadeling.testutils.defaultRequestMedKontraktsverifisering
+import no.nav.tiltakspenger.datadeling.testutils.leggTilSystembruker
 import no.nav.tiltakspenger.datadeling.testutils.suksessRespons
 import no.nav.tiltakspenger.datadeling.testutils.uventetStatusFeil
 import no.nav.tiltakspenger.datadeling.testutils.withMigratedDb
@@ -1057,7 +1058,7 @@ class HentVedtakPerioderRouteTest {
     fun `hent vedtaksperioder - brukertoken som ikke er systembruker - 403 ikke_systembruker`() {
         with(TestApplicationContext()) {
             val token = jwtGenerator.createJwtForSaksbehandler()
-            texasClient.leggTilBrukertoken(token)
+            texasClient.leggTilSaksbehandler(token = token, grupper = listOf("saksbehandler-gruppe"))
             testApplication {
                 configureTestApplication(texasClient = texasClient)
                 defaultRequestMedKontraktsverifisering(

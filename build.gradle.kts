@@ -8,7 +8,7 @@ val ktorVersjon = "3.6.0"
 val micrometerVersjon = "1.17.1"
 val lz4Versjon = "1.12.0"
 val testContainersVersion = "2.0.5"
-val felleslibVersion = "0.0.20261102103142"
+val felleslibVersion = "0.0.20261203164834"
 
 buildscript {
     repositories { mavenCentral() }
@@ -122,6 +122,7 @@ dependencies {
     testImplementation("no.nav.tiltakspenger.libs:auth-test-core:$felleslibVersion")
     testImplementation("io.ktor:ktor-server-test-host:$ktorVersjon")
     testImplementation(testFixtures("no.nav.tiltakspenger.libs:httpklient-infrastruktur:$felleslibVersion"))
+    testImplementation(testFixtures("no.nav.tiltakspenger.libs:texas:$felleslibVersion"))
     testImplementation("no.nav.tiltakspenger.libs:persistering-test-common:$felleslibVersion")
     // Delte arkitekturregler; drar inn konsist transitivt (api-avhengighet).
     testImplementation("no.nav.tiltakspenger.libs:konsist-regler:$felleslibVersion")

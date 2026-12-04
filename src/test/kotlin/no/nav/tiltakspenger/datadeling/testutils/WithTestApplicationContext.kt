@@ -9,6 +9,7 @@ import no.nav.tiltakspenger.libs.common.fixedClockAt
 import no.nav.tiltakspenger.libs.dato.mai
 import no.nav.tiltakspenger.libs.ktor.common.oppstart.Readiness
 import no.nav.tiltakspenger.libs.persistering.test.common.TestSessionFactory
+import no.nav.tiltakspenger.libs.texas.client.TexasClientFake
 
 fun withTestApplicationContextInMemory(
     additionalConfig: Application.() -> Unit = {},

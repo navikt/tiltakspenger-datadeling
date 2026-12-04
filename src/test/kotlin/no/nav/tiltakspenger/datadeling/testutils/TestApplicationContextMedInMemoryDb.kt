@@ -13,6 +13,7 @@ import no.nav.tiltakspenger.datadeling.infra.ApplicationContext
 import no.nav.tiltakspenger.libs.auth.test.core.JwtGenerator
 import no.nav.tiltakspenger.libs.common.TikkendeKlokke
 import no.nav.tiltakspenger.libs.persistering.test.common.TestSessionFactory
+import no.nav.tiltakspenger.libs.texas.client.TexasClientFake
 
 class TestApplicationContextMedInMemoryDb(
     override val clock: TikkendeKlokke,

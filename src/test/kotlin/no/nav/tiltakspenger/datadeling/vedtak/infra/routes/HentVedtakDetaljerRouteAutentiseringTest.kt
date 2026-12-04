@@ -14,6 +14,7 @@ import no.nav.tiltakspenger.datadeling.Systembrukerroller
 import no.nav.tiltakspenger.datadeling.sak.Sak
 import no.nav.tiltakspenger.datadeling.testutils.TestApplicationContext
 import no.nav.tiltakspenger.datadeling.testutils.configureTestApplication
+import no.nav.tiltakspenger.datadeling.testutils.leggTilSystembruker
 import no.nav.tiltakspenger.datadeling.testutils.withTestApplicationContextInMemory
 import no.nav.tiltakspenger.datadeling.vedtak.HentVedtakDetaljerService
 import no.nav.tiltakspenger.datadeling.vedtak.TiltakspengeVedtakMedSak
