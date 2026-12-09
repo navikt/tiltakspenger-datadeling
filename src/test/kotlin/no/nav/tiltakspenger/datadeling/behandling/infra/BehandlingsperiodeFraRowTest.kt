@@ -2,11 +2,13 @@ package no.nav.tiltakspenger.datadeling.behandling.infra
 
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
-import io.mockk.every
-import io.mockk.mockk
 import kotliquery.Row
 import no.nav.tiltakspenger.libs.periode.Periode
 import org.junit.jupiter.api.Test
+import java.lang.reflect.Proxy
+import java.sql.Date
+import java.sql.ResultSet
+import java.sql.Timestamp
 import java.time.LocalDate
 
 /**
@@ -36,9 +38,23 @@ class BehandlingsperiodeFraRowTest {
         shouldThrow<IllegalStateException> { behandlingsperiodeFraRow(row(null, LocalDate.of(2024, 1, 31))) }
     }
 
-    private fun row(fraOgMed: LocalDate?, tilOgMed: LocalDate?): Row = mockk {
-        every { localDateOrNull("fra_og_med") } returns fraOgMed
-        every { localDateOrNull("til_og_med") } returns tilOgMed
-        every { string("behandling_id") } returns "behandlingId"
+    private fun row(fraOgMed: LocalDate?, tilOgMed: LocalDate?): Row {
+        val verdier = mapOf(
+            "fra_og_med" to fraOgMed?.let(Date::valueOf),
+            "til_og_med" to tilOgMed?.let(Date::valueOf),
+            "behandling_id" to "behandlingId",
+        )
+        val resultSet = Proxy.newProxyInstance(
+            ResultSet::class.java.classLoader,
+            arrayOf(ResultSet::class.java),
+        ) { _, method, args ->
+            when (method.name) {
+                "getDate", "getString", "getObject" -> verdier[args?.firstOrNull()]
+                "getTimestamp" -> (verdier[args?.firstOrNull()] as? Date)?.toLocalDate()?.atStartOfDay()?.let(Timestamp::valueOf)
+                "wasNull" -> false
+                else -> throw UnsupportedOperationException("Uventet kall mot ResultSet: ${method.name}")
+            }
+        } as ResultSet
+        return Row(resultSet)
     }
 }

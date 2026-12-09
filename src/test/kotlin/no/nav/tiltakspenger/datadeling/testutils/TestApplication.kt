@@ -3,7 +3,11 @@ package no.nav.tiltakspenger.datadeling.testutils
 import io.ktor.server.auth.authenticate
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.ApplicationTestBuilder
-import io.mockk.mockk
+import no.nav.tiltakspenger.datadeling.fakes.ArenaFakeClient
+import no.nav.tiltakspenger.datadeling.fakes.FakeBehandlingRepo
+import no.nav.tiltakspenger.datadeling.fakes.FakeMeldeperiodeRepo
+import no.nav.tiltakspenger.datadeling.fakes.FakeSakRepo
+import no.nav.tiltakspenger.datadeling.fakes.FakeVedtakRepo
 import no.nav.tiltakspenger.datadeling.infra.configureExceptions
 import no.nav.tiltakspenger.datadeling.infra.jacksonSerialization
 import no.nav.tiltakspenger.datadeling.infra.setupAuthentication
@@ -27,14 +31,14 @@ import java.time.Instant
 
 /**
  * Monterer leseendepunktene enkeltvis i stedet for via feature-modulene.
- * Da kan hver test sende inn akkurat den servicen den bryr seg om, og la resten være mocks.
+ * Da kan hver test sende inn akkurat den servicen den bryr seg om, og la resten bruke enkle fakes.
  */
 fun ApplicationTestBuilder.configureTestApplication(
-    hentVedtakDetaljerService: HentVedtakDetaljerService = mockk(),
-    hentVedtakTidslinjeService: HentVedtakTidslinjeService = mockk(),
-    hentVedtakPerioderService: HentVedtakPerioderService = mockk(),
-    hentSakService: HentSakService = mockk(),
-    hentMeldekortService: HentMeldekortService = mockk(),
+    hentVedtakDetaljerService: HentVedtakDetaljerService = HentVedtakDetaljerService(FakeVedtakRepo()),
+    hentVedtakTidslinjeService: HentVedtakTidslinjeService = HentVedtakTidslinjeService(FakeVedtakRepo(), ArenaFakeClient(), fixedClock),
+    hentVedtakPerioderService: HentVedtakPerioderService = HentVedtakPerioderService(FakeVedtakRepo(), ArenaFakeClient(), fixedClock),
+    hentSakService: HentSakService = HentSakService(FakeSakRepo(FakeVedtakRepo(), FakeBehandlingRepo()), ArenaFakeClient(), fixedClock),
+    hentMeldekortService: HentMeldekortService = HentMeldekortService(FakeMeldeperiodeRepo(), fixedClock),
     texasClient: TexasClient,
     clock: Clock = fixedClock,
 ) {

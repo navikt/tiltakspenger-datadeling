@@ -6,13 +6,8 @@ import io.ktor.server.auth.authenticate
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
-import io.mockk.Runs
-import io.mockk.every
-import io.mockk.just
-import io.mockk.mockk
-import io.mockk.slot
-import io.mockk.verify
 import no.nav.tiltakspenger.datadeling.Systembrukerrolle
+import no.nav.tiltakspenger.datadeling.fakes.FakeGodkjentMeldekortbehandlingRepo
 import no.nav.tiltakspenger.datadeling.infra.configureExceptions
 import no.nav.tiltakspenger.datadeling.infra.jacksonSerialization
 import no.nav.tiltakspenger.datadeling.infra.setupAuthentication
@@ -44,6 +39,16 @@ class MottaGodkjentMeldekortbehandlingRouteTest {
 
     private val sakId = "sak_01ARZ3NDEKTSV4RRFFQ69G5FAV"
     private val meldekortbehandlingId = "meldekort_01ARZ3NDEKTSV4RRFFQ69G5FAV"
+
+    private fun lagRepo(): Pair<GodkjentMeldekortbehandlingRepo, MutableList<GodkjentMeldekortbehandling>> {
+        val lagrede = mutableListOf<GodkjentMeldekortbehandling>()
+        val repo = object : GodkjentMeldekortbehandlingRepo by FakeGodkjentMeldekortbehandlingRepo() {
+            override fun lagre(meldekort: GodkjentMeldekortbehandling) {
+                lagrede.add(meldekort)
+            }
+        }
+        return repo to lagrede
+    }
 
     private fun body(
         status: String = "DELTATT_UTEN_LONN_I_TILTAKET",
@@ -86,9 +91,7 @@ class MottaGodkjentMeldekortbehandlingRouteTest {
     fun `motta meldekort - gyldig request - lagrer og svarer 200`() {
         with(TestApplicationContext()) {
             val tac = this
-            val repo = mockk<GodkjentMeldekortbehandlingRepo>()
-            val lagret = slot<GodkjentMeldekortbehandling>()
-            every { repo.lagre(capture(lagret)) } just Runs
+            val (repo, lagrede) = lagRepo()
 
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
@@ -97,7 +100,7 @@ class MottaGodkjentMeldekortbehandlingRouteTest {
                 postMeldekort(token, body(), ForventetRespons(200, ForventetBody.Tom))
             }
 
-            lagret.captured shouldBe GodkjentMeldekortbehandling(
+            lagrede.single() shouldBe GodkjentMeldekortbehandling(
                 meldekortbehandlingId = MeldekortId.fromString(meldekortbehandlingId),
                 sakId = SakId.fromString(sakId),
                 meldeperioder = nonEmptyListOf(
@@ -137,9 +140,7 @@ class MottaGodkjentMeldekortbehandlingRouteTest {
     fun `motta meldekort - korrigering med differanse - mapper korrigeringsfeltene`() {
         with(TestApplicationContext()) {
             val tac = this
-            val repo = mockk<GodkjentMeldekortbehandlingRepo>()
-            val lagret = slot<GodkjentMeldekortbehandling>()
-            every { repo.lagre(capture(lagret)) } just Runs
+            val (repo, lagrede) = lagRepo()
 
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
@@ -152,9 +153,10 @@ class MottaGodkjentMeldekortbehandlingRouteTest {
                 )
             }
 
-            lagret.captured.totalDifferanse shouldBe -500
-            lagret.captured.meldeperioder.single().korrigert shouldBe true
-            lagret.captured.meldeperioder.single().totalDifferanse shouldBe -500
+            val lagret = lagrede.single()
+            lagret.totalDifferanse shouldBe -500
+            lagret.meldeperioder.single().korrigert shouldBe true
+            lagret.meldeperioder.single().totalDifferanse shouldBe -500
         }
     }
 
@@ -174,9 +176,7 @@ class MottaGodkjentMeldekortbehandlingRouteTest {
     fun `motta meldekort - hver meldekortdagstatus mapper til riktig domeneverdi`(fraJson: String, domene: String) {
         with(TestApplicationContext()) {
             val tac = this
-            val repo = mockk<GodkjentMeldekortbehandlingRepo>()
-            val lagret = slot<GodkjentMeldekortbehandling>()
-            every { repo.lagre(capture(lagret)) } just Runs
+            val (repo, lagrede) = lagRepo()
 
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
@@ -185,7 +185,7 @@ class MottaGodkjentMeldekortbehandlingRouteTest {
                 postMeldekort(token, body(status = fraJson), ForventetRespons(200, ForventetBody.Tom))
             }
 
-            lagret.captured.meldeperioder.single().meldekortdager.single().status shouldBe
+            lagrede.single().meldeperioder.single().meldekortdager.single().status shouldBe
                 GodkjentMeldekortbehandling.MeldekortDag.MeldekortDagStatus.valueOf(domene)
         }
     }
@@ -199,9 +199,7 @@ class MottaGodkjentMeldekortbehandlingRouteTest {
     fun `motta meldekort - hver reduksjon mapper til riktig domeneverdi`(fraJson: String, domene: String) {
         with(TestApplicationContext()) {
             val tac = this
-            val repo = mockk<GodkjentMeldekortbehandlingRepo>()
-            val lagret = slot<GodkjentMeldekortbehandling>()
-            every { repo.lagre(capture(lagret)) } just Runs
+            val (repo, lagrede) = lagRepo()
 
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
@@ -210,7 +208,7 @@ class MottaGodkjentMeldekortbehandlingRouteTest {
                 postMeldekort(token, body(reduksjon = fraJson), ForventetRespons(200, ForventetBody.Tom))
             }
 
-            lagret.captured.meldeperioder.single().meldekortdager.single().reduksjon shouldBe
+            lagrede.single().meldeperioder.single().meldekortdager.single().reduksjon shouldBe
                 GodkjentMeldekortbehandling.MeldekortDag.Reduksjon.valueOf(domene)
         }
     }
@@ -219,7 +217,7 @@ class MottaGodkjentMeldekortbehandlingRouteTest {
     fun `motta meldekort - ukjent meldekortdagstatus - avvises med 500 og lagres ikke`() {
         with(TestApplicationContext()) {
             val tac = this
-            val repo = mockk<GodkjentMeldekortbehandlingRepo>()
+            val (repo, lagrede) = lagRepo()
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
             testApplication {
@@ -242,7 +240,7 @@ class MottaGodkjentMeldekortbehandlingRouteTest {
                 )
             }
 
-            verify(exactly = 0) { repo.lagre(any()) }
+            lagrede shouldBe emptyList()
         }
     }
 
@@ -250,7 +248,7 @@ class MottaGodkjentMeldekortbehandlingRouteTest {
     fun `motta meldekort - ukjent reduksjon - avvises med 500 og lagres ikke`() {
         with(TestApplicationContext()) {
             val tac = this
-            val repo = mockk<GodkjentMeldekortbehandlingRepo>()
+            val (repo, lagrede) = lagRepo()
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
             testApplication {
@@ -273,7 +271,7 @@ class MottaGodkjentMeldekortbehandlingRouteTest {
                 )
             }
 
-            verify(exactly = 0) { repo.lagre(any()) }
+            lagrede shouldBe emptyList()
         }
     }
 
@@ -281,7 +279,7 @@ class MottaGodkjentMeldekortbehandlingRouteTest {
     fun `motta meldekort - mangler rolle - svarer 403 og lagrer ingenting`() {
         with(TestApplicationContext()) {
             val tac = this
-            val repo = mockk<GodkjentMeldekortbehandlingRepo>()
+            val (repo, lagrede) = lagRepo()
             val token = leggTilSystembruker(Systembrukerrolle.LES_MELDEKORT)
 
             testApplication {
@@ -304,7 +302,7 @@ class MottaGodkjentMeldekortbehandlingRouteTest {
                 )
             }
 
-            verify(exactly = 0) { repo.lagre(any()) }
+            lagrede shouldBe emptyList()
         }
     }
 
@@ -312,8 +310,10 @@ class MottaGodkjentMeldekortbehandlingRouteTest {
     fun `motta meldekort - repo kaster - svarer 500 ukjent_feil`() {
         with(TestApplicationContext()) {
             val tac = this
-            val repo = mockk<GodkjentMeldekortbehandlingRepo>()
-            every { repo.lagre(any()) } throws RuntimeException("databasen er nede")
+            val repo = object : GodkjentMeldekortbehandlingRepo by FakeGodkjentMeldekortbehandlingRepo() {
+                override fun lagre(meldekort: GodkjentMeldekortbehandling) =
+                    throw RuntimeException("databasen er nede")
+            }
 
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
@@ -343,7 +343,7 @@ class MottaGodkjentMeldekortbehandlingRouteTest {
     fun `motta meldekort - misformet json - svarer 400`() {
         with(TestApplicationContext()) {
             val tac = this
-            val repo = mockk<GodkjentMeldekortbehandlingRepo>()
+            val (repo, lagrede) = lagRepo()
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
             testApplication {
@@ -351,7 +351,7 @@ class MottaGodkjentMeldekortbehandlingRouteTest {
                 postMeldekort(token, """{"sakId":"bare-tull"}""", ForventetRespons(400))
             }
 
-            verify(exactly = 0) { repo.lagre(any()) }
+            lagrede shouldBe emptyList()
         }
     }
 

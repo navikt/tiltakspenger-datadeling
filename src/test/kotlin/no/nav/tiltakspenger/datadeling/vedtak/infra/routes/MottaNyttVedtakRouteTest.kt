@@ -1,27 +1,25 @@
 package no.nav.tiltakspenger.datadeling.vedtak.infra.routes
 
-import arrow.core.left
-import arrow.core.right
 import io.kotest.matchers.shouldBe
 import io.ktor.server.auth.authenticate
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
-import io.mockk.every
-import io.mockk.mockk
-import io.mockk.slot
-import io.mockk.verify
 import no.nav.tiltakspenger.datadeling.Systembrukerrolle
+import no.nav.tiltakspenger.datadeling.fakes.FakeBehandlingRepo
+import no.nav.tiltakspenger.datadeling.fakes.FakeSakRepo
+import no.nav.tiltakspenger.datadeling.fakes.FakeVedtakRepo
 import no.nav.tiltakspenger.datadeling.infra.jacksonSerialization
 import no.nav.tiltakspenger.datadeling.infra.setupAuthentication
+import no.nav.tiltakspenger.datadeling.testdata.SakMother
 import no.nav.tiltakspenger.datadeling.testutils.TestApplicationContext
 import no.nav.tiltakspenger.datadeling.testutils.leggTilSystembruker
 import no.nav.tiltakspenger.datadeling.vedtak.Barnetillegg
 import no.nav.tiltakspenger.datadeling.vedtak.BarnetilleggPeriode
-import no.nav.tiltakspenger.datadeling.vedtak.KanIkkeMottaVedtak
 import no.nav.tiltakspenger.datadeling.vedtak.MottaNyttVedtakService
 import no.nav.tiltakspenger.datadeling.vedtak.MottattTiltakspengerVedtak
 import no.nav.tiltakspenger.datadeling.vedtak.TiltakspengerVedtak
+import no.nav.tiltakspenger.datadeling.vedtak.VedtakRepo
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.fixedClock
 import no.nav.tiltakspenger.libs.common.nå
@@ -45,6 +43,39 @@ import java.time.LocalDateTime
 class MottaNyttVedtakRouteTest {
 
     private val sakId = "sak_01ARZ3NDEKTSV4RRFFQ69G5FAV"
+    private val sak = SakMother.sak(id = sakId)
+
+    private fun lagService(
+        lagreSak: Boolean = true,
+        feilVedLagring: Boolean = false,
+    ): Pair<MottaNyttVedtakService, MutableList<MottattTiltakspengerVedtak>> {
+        val lagrede = mutableListOf<MottattTiltakspengerVedtak>()
+        val fakeVedtakRepo = FakeVedtakRepo()
+        val sakRepo = FakeSakRepo(vedtakRepo = fakeVedtakRepo, behandlingRepo = FakeBehandlingRepo()).apply {
+            if (lagreSak) lagre(sak)
+        }
+        val vedtakRepo = object : VedtakRepo by fakeVedtakRepo {
+            override fun lagre(vedtak: TiltakspengerVedtak) {
+                if (feilVedLagring) throw RuntimeException("databasen er nede")
+                lagrede.add(
+                    MottattTiltakspengerVedtak(
+                        virkningsperiode = vedtak.virkningsperiode,
+                        innvilgelsesperiode = vedtak.innvilgelsesperiode,
+                        omgjørRammevedtakId = vedtak.omgjørRammevedtakId,
+                        omgjortAvRammevedtakId = vedtak.omgjortAvRammevedtakId,
+                        rettighet = vedtak.rettighet,
+                        vedtakId = vedtak.vedtakId,
+                        sakId = vedtak.sakId,
+                        mottattTidspunkt = vedtak.mottattTidspunkt,
+                        opprettet = vedtak.opprettet,
+                        barnetillegg = vedtak.barnetillegg,
+                        valgteHjemlerHarIkkeRettighet = vedtak.valgteHjemlerHarIkkeRettighet,
+                    ),
+                )
+            }
+        }
+        return MottaNyttVedtakService(vedtakRepo = vedtakRepo, sakRepo = sakRepo) to lagrede
+    }
 
     private fun body(
         rettighet: String = "TILTAKSPENGER",
@@ -72,9 +103,7 @@ class MottaNyttVedtakRouteTest {
     fun `motta vedtak - gyldig request - lagrer og svarer 200`() {
         with(TestApplicationContext()) {
             val tac = this
-            val service = mockk<MottaNyttVedtakService>()
-            val mottatt = slot<MottattTiltakspengerVedtak>()
-            every { service.motta(capture(mottatt)) } returns Unit.right()
+            val (service, lagrede) = lagService()
 
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
@@ -83,7 +112,7 @@ class MottaNyttVedtakRouteTest {
                 postVedtak(token, body(), ForventetRespons(200, ForventetBody.Tom))
             }
 
-            mottatt.captured shouldBe MottattTiltakspengerVedtak(
+            lagrede.single() shouldBe MottattTiltakspengerVedtak(
                 virkningsperiode = Periode(LocalDate.of(2024, 1, 1), LocalDate.of(2024, 12, 31)),
                 innvilgelsesperiode = Periode(LocalDate.of(2024, 1, 1), LocalDate.of(2024, 6, 30)),
                 omgjørRammevedtakId = "vedtak_01ARZ3NDEKTSV4RRFFQ69G5FAW",
@@ -103,9 +132,7 @@ class MottaNyttVedtakRouteTest {
     fun `motta vedtak - med barnetillegg og hjemler - mapper hele nyttelasten`() {
         with(TestApplicationContext()) {
             val tac = this
-            val service = mockk<MottaNyttVedtakService>()
-            val mottatt = slot<MottattTiltakspengerVedtak>()
-            every { service.motta(capture(mottatt)) } returns Unit.right()
+            val (service, lagrede) = lagService()
 
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
@@ -124,7 +151,8 @@ class MottaNyttVedtakRouteTest {
                 )
             }
 
-            mottatt.captured.barnetillegg shouldBe Barnetillegg(
+            val mottatt = lagrede.single()
+            mottatt.barnetillegg shouldBe Barnetillegg(
                 perioder = listOf(
                     BarnetilleggPeriode(
                         antallBarn = 2,
@@ -132,7 +160,7 @@ class MottaNyttVedtakRouteTest {
                     ),
                 ),
             )
-            mottatt.captured.valgteHjemlerHarIkkeRettighet shouldBe listOf(
+            mottatt.valgteHjemlerHarIkkeRettighet shouldBe listOf(
                 TiltakspengerVedtak.ValgtHjemmelHarIkkeRettighet.ALDER,
                 TiltakspengerVedtak.ValgtHjemmelHarIkkeRettighet.INSTITUSJONSOPPHOLD,
             )
@@ -143,9 +171,7 @@ class MottaNyttVedtakRouteTest {
     fun `motta vedtak - uten innvilgelsesperiode - lagres uten`() {
         with(TestApplicationContext()) {
             val tac = this
-            val service = mockk<MottaNyttVedtakService>()
-            val mottatt = slot<MottattTiltakspengerVedtak>()
-            every { service.motta(capture(mottatt)) } returns Unit.right()
+            val (service, lagrede) = lagService()
 
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
@@ -158,7 +184,7 @@ class MottaNyttVedtakRouteTest {
                 )
             }
 
-            mottatt.captured.innvilgelsesperiode shouldBe null
+            lagrede.single().innvilgelsesperiode shouldBe null
         }
     }
 
@@ -173,9 +199,7 @@ class MottaNyttVedtakRouteTest {
     fun `motta vedtak - hver rettighet mapper til riktig domeneverdi`(fraJson: String, domene: String) {
         with(TestApplicationContext()) {
             val tac = this
-            val service = mockk<MottaNyttVedtakService>()
-            val mottatt = slot<MottattTiltakspengerVedtak>()
-            every { service.motta(capture(mottatt)) } returns Unit.right()
+            val (service, lagrede) = lagService()
 
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
@@ -184,7 +208,7 @@ class MottaNyttVedtakRouteTest {
                 postVedtak(token, body(rettighet = fraJson), ForventetRespons(200, ForventetBody.Tom))
             }
 
-            mottatt.captured.rettighet shouldBe TiltakspengerVedtak.Rettighet.valueOf(domene)
+            lagrede.single().rettighet shouldBe TiltakspengerVedtak.Rettighet.valueOf(domene)
         }
     }
 
@@ -205,9 +229,7 @@ class MottaNyttVedtakRouteTest {
     fun `motta vedtak - hver valgt hjemmel mapper til riktig domeneverdi`(fraJson: String, domene: String) {
         with(TestApplicationContext()) {
             val tac = this
-            val service = mockk<MottaNyttVedtakService>()
-            val mottatt = slot<MottattTiltakspengerVedtak>()
-            every { service.motta(capture(mottatt)) } returns Unit.right()
+            val (service, lagrede) = lagService()
 
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
@@ -220,7 +242,7 @@ class MottaNyttVedtakRouteTest {
                 )
             }
 
-            mottatt.captured.valgteHjemlerHarIkkeRettighet shouldBe listOf(
+            lagrede.single().valgteHjemlerHarIkkeRettighet shouldBe listOf(
                 TiltakspengerVedtak.ValgtHjemmelHarIkkeRettighet.valueOf(domene),
             )
         }
@@ -230,7 +252,7 @@ class MottaNyttVedtakRouteTest {
     fun `motta vedtak - mangler rolle - svarer 403 og lagrer ingenting`() {
         with(TestApplicationContext()) {
             val tac = this
-            val service = mockk<MottaNyttVedtakService>()
+            val (service, lagrede) = lagService()
             val token = leggTilSystembruker(Systembrukerrolle.LES_VEDTAK)
 
             testApplication {
@@ -253,7 +275,7 @@ class MottaNyttVedtakRouteTest {
                 )
             }
 
-            verify(exactly = 0) { service.motta(any()) }
+            lagrede shouldBe emptyList()
         }
     }
 
@@ -261,7 +283,7 @@ class MottaNyttVedtakRouteTest {
     fun `motta vedtak - ugyldig sakId - svarer 400 uten a kalle servicen`() {
         with(TestApplicationContext()) {
             val tac = this
-            val service = mockk<MottaNyttVedtakService>()
+            val (service, lagrede) = lagService()
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
             testApplication {
@@ -269,7 +291,7 @@ class MottaNyttVedtakRouteTest {
                 postVedtak(token, body(sakId = "ikke-en-sakid"), ForventetRespons(400))
             }
 
-            verify(exactly = 0) { service.motta(any()) }
+            lagrede shouldBe emptyList()
         }
     }
 
@@ -277,8 +299,7 @@ class MottaNyttVedtakRouteTest {
     fun `motta vedtak - sak finnes ikke - svarer 500 sak_ikke_funnet`() {
         with(TestApplicationContext()) {
             val tac = this
-            val service = mockk<MottaNyttVedtakService>()
-            every { service.motta(any()) } returns KanIkkeMottaVedtak.SakIkkeFunnet(SakId.fromString(sakId)).left()
+            val (service, _) = lagService(lagreSak = false)
 
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
@@ -308,8 +329,7 @@ class MottaNyttVedtakRouteTest {
     fun `motta vedtak - persisteringsfeil - svarer 500 ukjent_feil`() {
         with(TestApplicationContext()) {
             val tac = this
-            val service = mockk<MottaNyttVedtakService>()
-            every { service.motta(any()) } returns KanIkkeMottaVedtak.Persisteringsfeil.left()
+            val (service, _) = lagService(feilVedLagring = true)
 
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
@@ -339,7 +359,7 @@ class MottaNyttVedtakRouteTest {
     fun `motta vedtak - misformet json - svarer 400`() {
         with(TestApplicationContext()) {
             val tac = this
-            val service = mockk<MottaNyttVedtakService>()
+            val (service, lagrede) = lagService()
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
             testApplication {
@@ -347,7 +367,7 @@ class MottaNyttVedtakRouteTest {
                 postVedtak(token, """{"vedtakId":"bare-tull"}""", ForventetRespons(400))
             }
 
-            verify(exactly = 0) { service.motta(any()) }
+            lagrede shouldBe emptyList()
         }
     }
 

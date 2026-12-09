@@ -7,7 +7,6 @@ import kotliquery.queryOf
 import no.nav.tiltakspenger.datadeling.infra.db.BarnetilleggDbJson
 import no.nav.tiltakspenger.datadeling.infra.db.PeriodeDbJson
 import no.nav.tiltakspenger.datadeling.infra.db.toDbJson
-import no.nav.tiltakspenger.datadeling.infra.db.toPGObject
 import no.nav.tiltakspenger.datadeling.sak.Sak
 import no.nav.tiltakspenger.datadeling.vedtak.TiltakspengeSakMedVedtak
 import no.nav.tiltakspenger.datadeling.vedtak.TiltakspengeVedtakMedSak
@@ -18,6 +17,7 @@ import no.nav.tiltakspenger.libs.common.Saksnummer
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.json.deserialize
 import no.nav.tiltakspenger.libs.json.objectMapper
+import no.nav.tiltakspenger.libs.json.serialize
 import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.libs.persistering.infra.PostgresSessionFactory
 import tools.jackson.module.kotlin.readValue
@@ -61,12 +61,12 @@ class VedtakPostgresRepo(
                       :rettighet,
                       :opprettet_tidspunkt,
                       :mottatt_tidspunkt,
-                      :barnetillegg,
-                      :valgte_hjemler_har_ikke_rettighet,
+                      :barnetillegg::jsonb,
+                      :valgte_hjemler_har_ikke_rettighet::jsonb,
                       :sendt_til_obo,
                       :virkningsperiode_fra_og_med,
                       :virkningsperiode_til_og_med,
-                      :innvilgelsesperiode,
+                      :innvilgelsesperiode::jsonb,
                       :omgjor_rammevedtak_id,
                       :omgjort_av_rammevedtak_id
                     )
@@ -79,12 +79,12 @@ class VedtakPostgresRepo(
                         "rettighet" to vedtak.rettighet.name,
                         "opprettet_tidspunkt" to vedtak.opprettet,
                         "mottatt_tidspunkt" to vedtak.mottattTidspunkt,
-                        "barnetillegg" to toPGObject(vedtak.barnetillegg?.toDbJson()),
-                        "valgte_hjemler_har_ikke_rettighet" to toPGObject(vedtak.valgteHjemlerHarIkkeRettighet),
+                        "barnetillegg" to vedtak.barnetillegg?.toDbJson()?.let { serialize(it) },
+                        "valgte_hjemler_har_ikke_rettighet" to vedtak.valgteHjemlerHarIkkeRettighet?.let { serialize(it) },
                         "sendt_til_obo" to null,
                         "virkningsperiode_fra_og_med" to vedtak.virkningsperiode.fraOgMed,
                         "virkningsperiode_til_og_med" to vedtak.virkningsperiode.tilOgMed,
-                        "innvilgelsesperiode" to vedtak.innvilgelsesperiode?.let { toPGObject(it.toDbJson()) },
+                        "innvilgelsesperiode" to vedtak.innvilgelsesperiode?.toDbJson()?.let { serialize(it) },
                         "omgjor_rammevedtak_id" to vedtak.omgjørRammevedtakId,
                         "omgjort_av_rammevedtak_id" to vedtak.omgjortAvRammevedtakId,
                     ),

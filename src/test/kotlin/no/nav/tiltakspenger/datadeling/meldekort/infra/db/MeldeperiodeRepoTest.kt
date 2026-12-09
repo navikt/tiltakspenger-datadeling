@@ -7,7 +7,6 @@ import no.nav.tiltakspenger.datadeling.testdata.MeldeperiodeMother
 import no.nav.tiltakspenger.datadeling.testdata.SakMother
 import no.nav.tiltakspenger.datadeling.testutils.shouldBeCloseTo
 import no.nav.tiltakspenger.datadeling.testutils.withMigratedDb
-import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.fixedClock
 import no.nav.tiltakspenger.libs.meldekort.MeldeperiodeId
 import no.nav.tiltakspenger.libs.periode.Periode
@@ -16,15 +15,13 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 
 class MeldeperiodeRepoTest {
-    val sakId = SakId.random()
-    val sak = SakMother.sak(id = sakId.toString())
-
     @Test
     fun `kan lagre og hente meldeperiode`() {
         withMigratedDb { testDataHelper ->
             val sakRepo = testDataHelper.sakRepo
             val meldeperiodeRepo = testDataHelper.meldeperiodeRepo
-            val meldeperiode = MeldeperiodeMother.meldeperiode(sakId = sakId)
+            val sak = SakMother.sak()
+            val meldeperiode = MeldeperiodeMother.meldeperiode(sakId = sak.id)
             sakRepo.lagre(sak)
             meldeperiodeRepo.lagre(listOf(meldeperiode))
 
@@ -47,10 +44,11 @@ class MeldeperiodeRepoTest {
         withMigratedDb { testDataHelper ->
             val sakRepo = testDataHelper.sakRepo
             val meldeperiodeRepo = testDataHelper.meldeperiodeRepo
+            val sak = SakMother.sak()
             sakRepo.lagre(sak)
             val periode = MeldeperiodeMother.periode()
             val meldeperiode = MeldeperiodeMother.meldeperiode(
-                sakId = sakId,
+                sakId = sak.id,
                 periode = periode,
                 girRett = periode.tilDager().associateWith { false },
             )
@@ -74,8 +72,9 @@ class MeldeperiodeRepoTest {
         withMigratedDb { testDataHelper ->
             val sakRepo = testDataHelper.sakRepo
             val meldeperiodeRepo = testDataHelper.meldeperiodeRepo
+            val sak = SakMother.sak()
             sakRepo.lagre(sak)
-            val meldeperiode = MeldeperiodeMother.meldeperiode(sakId = sakId)
+            val meldeperiode = MeldeperiodeMother.meldeperiode(sakId = sak.id)
 
             meldeperiodeRepo.lagre(listOf(meldeperiode))
 
@@ -115,12 +114,13 @@ class MeldeperiodeRepoTest {
         withMigratedDb { testDataHelper ->
             val sakRepo = testDataHelper.sakRepo
             val meldeperiodeRepo = testDataHelper.meldeperiodeRepo
+            val sak = SakMother.sak()
             sakRepo.lagre(sak)
             val forstePeriode = MeldeperiodeMother.periode(
                 fraSisteMandagFor = LocalDate.now(fixedClock).minusDays(14),
                 tilSisteSondagEtter = null,
             )
-            val meldeperiode1 = MeldeperiodeMother.meldeperiode(periode = forstePeriode, sakId = sakId)
+            val meldeperiode1 = MeldeperiodeMother.meldeperiode(periode = forstePeriode, sakId = sak.id)
             val andrePeriode =
                 MeldeperiodeMother.periode(fraSisteMandagFor = LocalDate.now(fixedClock), tilSisteSondagEtter = null)
             val meldeperiode2 = MeldeperiodeMother.meldeperiode(
@@ -161,8 +161,9 @@ class MeldeperiodeRepoTest {
             val sakRepo = testDataHelper.sakRepo
             val godkjentMeldekortRepo = testDataHelper.godkjentMeldekortRepo
             val meldeperiodeRepo = testDataHelper.meldeperiodeRepo
+            val sak = SakMother.sak()
             sakRepo.lagre(sak)
-            val meldeperiode = MeldeperiodeMother.meldeperiode(sakId = sakId)
+            val meldeperiode = MeldeperiodeMother.meldeperiode(sakId = sak.id)
             meldeperiodeRepo.lagre(listOf(meldeperiode))
 
             val godkjentMeldekort = MeldekortMother.godkjentMeldekort(meldeperiode)
@@ -214,8 +215,9 @@ class MeldeperiodeRepoTest {
             val sakRepo = testDataHelper.sakRepo
             val godkjentMeldekortRepo = testDataHelper.godkjentMeldekortRepo
             val meldeperiodeRepo = testDataHelper.meldeperiodeRepo
+            val sak = SakMother.sak()
             sakRepo.lagre(sak)
-            val meldeperiode = MeldeperiodeMother.meldeperiode(sakId = sakId)
+            val meldeperiode = MeldeperiodeMother.meldeperiode(sakId = sak.id)
             meldeperiodeRepo.lagre(listOf(meldeperiode))
 
             val godkjentMeldekort = MeldekortMother.godkjentMeldekort(meldeperiode)
@@ -259,8 +261,9 @@ class MeldeperiodeRepoTest {
             val sakRepo = testDataHelper.sakRepo
             val godkjentMeldekortRepo = testDataHelper.godkjentMeldekortRepo
             val meldeperiodeRepo = testDataHelper.meldeperiodeRepo
+            val sak = SakMother.sak()
             sakRepo.lagre(sak)
-            val meldeperiode = MeldeperiodeMother.meldeperiode(sakId = sakId)
+            val meldeperiode = MeldeperiodeMother.meldeperiode(sakId = sak.id)
             meldeperiodeRepo.lagre(listOf(meldeperiode))
             val godkjentMeldekort = MeldekortMother.godkjentMeldekort(meldeperiode)
             godkjentMeldekortRepo.lagre(godkjentMeldekort)
@@ -285,8 +288,9 @@ class MeldeperiodeRepoTest {
         withMigratedDb { testDataHelper ->
             val sakRepo = testDataHelper.sakRepo
             val meldeperiodeRepo = testDataHelper.meldeperiodeRepo
+            val sak = SakMother.sak()
             sakRepo.lagre(sak)
-            val meldeperiode = MeldeperiodeMother.meldeperiode(sakId = sakId)
+            val meldeperiode = MeldeperiodeMother.meldeperiode(sakId = sak.id)
             meldeperiodeRepo.lagre(listOf(meldeperiode))
 
             val meldeperioderOgGodkjenteMeldekort = meldeperiodeRepo.hentMeldeperioderOgGodkjenteMeldekort(

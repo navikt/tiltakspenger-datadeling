@@ -14,7 +14,13 @@ class FakeBehandlingRepo : BehandlingRepo {
         behandlinger.get()[behandling.behandlingId] = behandling
     }
 
-    override fun hentForFnrOgPeriode(fnr: Fnr, periode: Periode): List<TiltakspengerBehandling> = emptyList()
+    override fun hentForFnrOgPeriode(fnr: Fnr, periode: Periode): List<TiltakspengerBehandling> =
+        behandlinger.get().values.filter {
+            it.fnr == fnr &&
+                it.periode != null &&
+                it.periode.fraOgMed <= periode.tilOgMed &&
+                it.periode.tilOgMed >= periode.fraOgMed
+        }
 
     override fun hentApneBehandlinger(fnr: Fnr): List<TiltakspengeBehandlingMedSak> = emptyList()
 

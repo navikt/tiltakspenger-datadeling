@@ -4,13 +4,13 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import kotliquery.Row
 import kotliquery.Session
 import no.nav.tiltakspenger.datadeling.infra.db.prefixColumn
-import no.nav.tiltakspenger.datadeling.infra.db.toPGObject
 import no.nav.tiltakspenger.datadeling.meldekort.Meldeperiode
 import no.nav.tiltakspenger.datadeling.meldekort.MeldeperiodeOgGodkjentMeldekortbehandling
 import no.nav.tiltakspenger.datadeling.meldekort.MeldeperiodeRepo
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.json.objectMapper
+import no.nav.tiltakspenger.libs.json.serialize
 import no.nav.tiltakspenger.libs.meldekort.MeldeperiodeId
 import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.libs.persistering.infra.PostgresSessionFactory
@@ -57,7 +57,7 @@ class MeldeperiodePostgresRepo(
                     )
                 """.trimIndent(),
                 "sak_id" to sakId.toString(),
-                "meldeperiode_kjede" to toPGObject(listOf(mapOf("kjedeId" to kjedeId))),
+                "meldeperiode_kjede" to serialize(listOf(mapOf("kjedeId" to kjedeId))),
                 // `select exists(...)` gir alltid nøyaktig én rad, så resultatet kan ikke være null.
             ).map { row -> row.boolean("exists") }.asSingle,
         )!!
@@ -101,7 +101,7 @@ class MeldeperiodePostgresRepo(
                         :fra_og_med,
                         :til_og_med,
                         :maks_antall_dager_for_periode,
-                        :gir_rett
+                        :gir_rett::jsonb
                     ) on conflict (kjede_id, sak_id) do update set
                         id = :id,
                         sak_id = :sak_id,
@@ -109,7 +109,7 @@ class MeldeperiodePostgresRepo(
                         fra_og_med = :fra_og_med,
                         til_og_med = :til_og_med,
                         maks_antall_dager_for_periode = :maks_antall_dager_for_periode,
-                        gir_rett = :gir_rett
+                        gir_rett = :gir_rett::jsonb
                 """,
                 "id" to meldeperiode.id.toString(),
                 "kjede_id" to meldeperiode.kjedeId,
@@ -118,7 +118,7 @@ class MeldeperiodePostgresRepo(
                 "fra_og_med" to meldeperiode.fraOgMed,
                 "til_og_med" to meldeperiode.tilOgMed,
                 "maks_antall_dager_for_periode" to meldeperiode.maksAntallDagerForPeriode,
-                "gir_rett" to toPGObject(meldeperiode.girRett),
+                "gir_rett" to serialize(meldeperiode.girRett),
             ).asUpdate,
         )
         log.info { "Lagret meldeperiode med id ${meldeperiode.id}" }

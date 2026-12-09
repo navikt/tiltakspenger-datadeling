@@ -4,11 +4,10 @@ import arrow.core.left
 import arrow.core.right
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
-import io.mockk.every
-import io.mockk.mockk
 import no.nav.tiltakspenger.datadeling.fakes.FakeBehandlingRepo
 import no.nav.tiltakspenger.datadeling.fakes.FakeSakRepo
 import no.nav.tiltakspenger.datadeling.fakes.FakeVedtakRepo
+import no.nav.tiltakspenger.datadeling.sak.Sak
 import no.nav.tiltakspenger.datadeling.sak.SakRepo
 import no.nav.tiltakspenger.datadeling.testdata.SakMother
 import no.nav.tiltakspenger.libs.common.SakId
@@ -67,9 +66,10 @@ class MottaNyttVedtakServiceTest {
 
     @Test
     fun `oppslag av sak kaster - gir Persisteringsfeil`() {
-        val vedtakRepo = FakeVedtakRepo()
-        val sakRepo = mockk<SakRepo>()
-        every { sakRepo.hentForId(any()) } throws RuntimeException("databasen er nede")
+        val (vedtakRepo, fakeSakRepo) = repoer()
+        val sakRepo = object : SakRepo by fakeSakRepo {
+            override fun hentForId(id: SakId): Sak? = throw RuntimeException("databasen er nede")
+        }
 
         MottaNyttVedtakService(vedtakRepo, sakRepo).motta(mottattVedtak()) shouldBe
             KanIkkeMottaVedtak.Persisteringsfeil.left()
@@ -77,10 +77,11 @@ class MottaNyttVedtakServiceTest {
 
     @Test
     fun `lagring av vedtak kaster - gir Persisteringsfeil`() {
-        val vedtakRepo = mockk<VedtakRepo>()
-        every { vedtakRepo.lagre(any()) } throws RuntimeException("databasen er nede")
-        val sakRepo = mockk<SakRepo>()
-        every { sakRepo.hentForId(any()) } returns sak
+        val (fakeVedtakRepo, sakRepo) = repoer()
+        sakRepo.lagre(sak)
+        val vedtakRepo = object : VedtakRepo by fakeVedtakRepo {
+            override fun lagre(vedtak: TiltakspengerVedtak): Unit = throw RuntimeException("databasen er nede")
+        }
 
         MottaNyttVedtakService(vedtakRepo, sakRepo).motta(mottattVedtak()) shouldBe
             KanIkkeMottaVedtak.Persisteringsfeil.left()

@@ -3,17 +3,18 @@ package no.nav.tiltakspenger.datadeling.behandling.infra.routes
 import io.ktor.server.auth.authenticate
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
-import io.mockk.coEvery
-import io.mockk.mockk
 import no.nav.tiltakspenger.datadeling.Systembruker
 import no.nav.tiltakspenger.datadeling.Systembrukerrolle
 import no.nav.tiltakspenger.datadeling.Systembrukerroller
-import no.nav.tiltakspenger.datadeling.behandling.Behandling
 import no.nav.tiltakspenger.datadeling.behandling.HentBehandlingerForPeriodeService
+import no.nav.tiltakspenger.datadeling.behandling.TiltakspengerBehandling
+import no.nav.tiltakspenger.datadeling.fakes.FakeBehandlingRepo
 import no.nav.tiltakspenger.datadeling.infra.jacksonSerialization
 import no.nav.tiltakspenger.datadeling.infra.setupAuthentication
+import no.nav.tiltakspenger.datadeling.testdata.SakMother
 import no.nav.tiltakspenger.datadeling.testutils.TestApplicationContext
 import no.nav.tiltakspenger.datadeling.testutils.leggTilSystembruker
+import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.httpklient.infra.kall.HttpMethod
 import no.nav.tiltakspenger.libs.ktor.test.common.ForventetBody
 import no.nav.tiltakspenger.libs.ktor.test.common.ForventetRespons
@@ -22,6 +23,7 @@ import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.libs.texas.IdentityProvider
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 /**
  * Tester `POST /behandlinger/perioder`.
@@ -32,16 +34,30 @@ class HentBehandlingerForPeriodeRouteTest {
         with(TestApplicationContext()) {
             val tac = this
 
-            val hentBehandlingerForPeriodeService = mockk<HentBehandlingerForPeriodeService>(relaxed = true)
-            coEvery { hentBehandlingerForPeriodeService.hentBehandlingerForPeriode(any(), any()) } returns listOf(
-                Behandling(
-                    behandlingId = "behandlingId",
-                    periode = Periode(
-                        LocalDate.of(2024, 1, 1),
-                        LocalDate.of(2024, 12, 31),
+            val sak = SakMother.sak(fnr = Fnr.fromString("12845678910"))
+            val behandlingRepo = FakeBehandlingRepo().apply {
+                lagre(
+                    TiltakspengerBehandling(
+                        behandlingId = "behandlingId",
+                        sakId = sak.id,
+                        saksnummer = sak.saksnummer,
+                        fnr = sak.fnr,
+                        periode = Periode(
+                            LocalDate.of(2024, 1, 1),
+                            LocalDate.of(2024, 12, 31),
+                        ),
+                        behandlingStatus = TiltakspengerBehandling.Behandlingsstatus.KLAR_TIL_BEHANDLING,
+                        saksbehandler = null,
+                        beslutter = null,
+                        iverksattTidspunkt = null,
+                        opprettetTidspunktSaksbehandlingApi = LocalDateTime.parse("2024-01-01T00:00:00"),
+                        mottattTidspunktDatadeling = LocalDateTime.parse("2024-01-01T00:00:00"),
+                        behandlingstype = TiltakspengerBehandling.Behandlingstype.SOKNADSBEHANDLING,
+                        sistEndret = LocalDateTime.parse("2024-01-01T00:00:00"),
                     ),
-                ),
-            )
+                )
+            }
+            val hentBehandlingerForPeriodeService = HentBehandlingerForPeriodeService(behandlingRepo)
             val systembruker = Systembruker(
                 roller = Systembrukerroller(listOf(Systembrukerrolle.LES_BEHANDLING)),
                 klientnavn = "klientnavn",
@@ -99,13 +115,7 @@ class HentBehandlingerForPeriodeRouteTest {
         with(TestApplicationContext()) {
             val tac = this
 
-            val hentBehandlingerForPeriodeService = mockk<HentBehandlingerForPeriodeService>(relaxed = true)
-            coEvery {
-                hentBehandlingerForPeriodeService.hentBehandlingerForPeriode(
-                    any(),
-                    any(),
-                )
-            } returns emptyList()
+            val hentBehandlingerForPeriodeService = HentBehandlingerForPeriodeService(FakeBehandlingRepo())
             val systembruker = Systembruker(
                 roller = Systembrukerroller(listOf(Systembrukerrolle.LES_BEHANDLING)),
                 klientnavn = "klientnavn",
@@ -158,7 +168,7 @@ class HentBehandlingerForPeriodeRouteTest {
         with(TestApplicationContext()) {
             val tac = this
 
-            val hentBehandlingerForPeriodeService = mockk<HentBehandlingerForPeriodeService>(relaxed = true)
+            val hentBehandlingerForPeriodeService = HentBehandlingerForPeriodeService(FakeBehandlingRepo())
             val systembruker = Systembruker(
                 roller = Systembrukerroller(listOf(Systembrukerrolle.LES_VEDTAK)),
                 klientnavn = "klientnavn",
@@ -212,7 +222,7 @@ class HentBehandlingerForPeriodeRouteTest {
     fun `hent behandlinger - ugyldig ident - returnerer bad request`() {
         with(TestApplicationContext()) {
             val tac = this
-            val hentBehandlingerForPeriodeService = mockk<HentBehandlingerForPeriodeService>(relaxed = true)
+            val hentBehandlingerForPeriodeService = HentBehandlingerForPeriodeService(FakeBehandlingRepo())
             val systembruker = Systembruker(
                 roller = Systembrukerroller(listOf(Systembrukerrolle.LES_BEHANDLING)),
                 klientnavn = "klientnavn",

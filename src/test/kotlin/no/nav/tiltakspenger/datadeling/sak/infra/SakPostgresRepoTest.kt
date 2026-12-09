@@ -89,11 +89,7 @@ class SakPostgresRepoTest {
             val urørtFnr = Fnr.random()
 
             val sak = SakMother.sak(fnr = gammeltFnr)
-            val urørtSak = SakMother.sak(
-                id = "sak_01ARZ3NDEKTSV4RRFFQ69G5FAA",
-                saksnummer = "202401021001",
-                fnr = urørtFnr,
-            )
+            val urørtSak = SakMother.sak(fnr = urørtFnr)
             sakRepo.lagre(sak)
             sakRepo.lagre(urørtSak)
 

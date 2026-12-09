@@ -3,12 +3,12 @@ package no.nav.tiltakspenger.datadeling.behandling.infra.routes
 import io.ktor.server.auth.authenticate
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
-import io.mockk.mockk
 import no.nav.tiltakspenger.datadeling.Systembruker
 import no.nav.tiltakspenger.datadeling.Systembrukerrolle
 import no.nav.tiltakspenger.datadeling.Systembrukerroller
 import no.nav.tiltakspenger.datadeling.behandling.HentApneBehandlingerService
 import no.nav.tiltakspenger.datadeling.behandling.TiltakspengerBehandling
+import no.nav.tiltakspenger.datadeling.fakes.FakeBehandlingRepo
 import no.nav.tiltakspenger.datadeling.infra.jacksonSerialization
 import no.nav.tiltakspenger.datadeling.infra.setupAuthentication
 import no.nav.tiltakspenger.datadeling.testdata.BehandlingMother
@@ -106,8 +106,8 @@ class HentApneBehandlingerRouteTest {
                                         }
                                       ],
                                       "sak": {
-                                        "sakId": "sak_01ARZ3NDEKTSV4RRFFQ69G5FAV",
-                                        "saksnummer": "202401011001",
+                                        "sakId": "${sak.id}",
+                                        "saksnummer": "${sak.saksnummer.verdi}",
                                         "kilde": "TPSAK",
                                         "status": "Løpende",
                                         "opprettetDato": "2020-01-01T00:00:00"
@@ -177,7 +177,7 @@ class HentApneBehandlingerRouteTest {
                         body =
                         """
                         {
-                            "ident": "12845678910"
+                            "ident": "${Fnr.random().verdi}"
                         }
                         """.trimIndent(),
                     )
@@ -191,7 +191,7 @@ class HentApneBehandlingerRouteTest {
         with(TestApplicationContext()) {
             val tac = this
 
-            val hentApneBehandlingerService = mockk<HentApneBehandlingerService>(relaxed = true)
+            val hentApneBehandlingerService = HentApneBehandlingerService(FakeBehandlingRepo())
             val systembruker = Systembruker(
                 roller = Systembrukerroller(listOf(Systembrukerrolle.LES_VEDTAK)),
                 klientnavn = "klientnavn",
@@ -243,7 +243,7 @@ class HentApneBehandlingerRouteTest {
     fun `hent åpne behandlinger - ugyldig ident - returnerer bad request`() {
         with(TestApplicationContext()) {
             val tac = this
-            val hentApneBehandlingerService = mockk<HentApneBehandlingerService>(relaxed = true)
+            val hentApneBehandlingerService = HentApneBehandlingerService(FakeBehandlingRepo())
             val systembruker = Systembruker(
                 roller = Systembrukerroller(listOf(Systembrukerrolle.LES_BEHANDLING)),
                 klientnavn = "klientnavn",

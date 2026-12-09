@@ -3,15 +3,14 @@ package no.nav.tiltakspenger.datadeling.vedtak.infra.routes
 import io.ktor.server.auth.authenticate
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
-import io.mockk.coEvery
-import io.mockk.mockk
 import no.nav.tiltakspenger.datadeling.Kilde
 import no.nav.tiltakspenger.datadeling.Systembruker
 import no.nav.tiltakspenger.datadeling.Systembrukerrolle
 import no.nav.tiltakspenger.datadeling.Systembrukerroller
-import no.nav.tiltakspenger.datadeling.arena.ArenaClient
 import no.nav.tiltakspenger.datadeling.arena.ArenaVedtak
 import no.nav.tiltakspenger.datadeling.arena.Rettighet
+import no.nav.tiltakspenger.datadeling.fakes.ArenaFakeClient
+import no.nav.tiltakspenger.datadeling.fakes.FakeVedtakRepo
 import no.nav.tiltakspenger.datadeling.infra.jacksonSerialization
 import no.nav.tiltakspenger.datadeling.infra.setupAuthentication
 import no.nav.tiltakspenger.datadeling.testdata.SakMother
@@ -20,8 +19,6 @@ import no.nav.tiltakspenger.datadeling.testutils.TestApplicationContext
 import no.nav.tiltakspenger.datadeling.testutils.configureTestApplication
 import no.nav.tiltakspenger.datadeling.testutils.defaultRequestMedKontraktsverifisering
 import no.nav.tiltakspenger.datadeling.testutils.leggTilSystembruker
-import no.nav.tiltakspenger.datadeling.testutils.suksessRespons
-import no.nav.tiltakspenger.datadeling.testutils.uventetStatusFeil
 import no.nav.tiltakspenger.datadeling.testutils.withMigratedDb
 import no.nav.tiltakspenger.datadeling.vedtak.Barnetillegg
 import no.nav.tiltakspenger.datadeling.vedtak.BarnetilleggPeriode
@@ -29,6 +26,7 @@ import no.nav.tiltakspenger.datadeling.vedtak.HentVedtakPerioderService
 import no.nav.tiltakspenger.datadeling.vedtak.TiltakspengerVedtak
 import no.nav.tiltakspenger.libs.common.fixedClock
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
+import no.nav.tiltakspenger.libs.common.random
 import no.nav.tiltakspenger.libs.dato.februar
 import no.nav.tiltakspenger.libs.dato.januar
 import no.nav.tiltakspenger.libs.dato.mars
@@ -53,13 +51,10 @@ class HentVedtakPerioderRouteTest {
                 val tac = this
                 val sakRepo = testDataHelper.sakRepo
                 val vedtakRepo = testDataHelper.vedtakRepo
-                val arenaClient = mockk<ArenaClient>()
 
-                val fnr = Fnr.fromString("12845678910")
-                val sak = SakMother.sak(fnr = fnr)
+                val sak = SakMother.sak()
                 sakRepo.lagre(sak)
                 val tpVedtak = VedtakMother.tiltakspengerVedtak(
-                    vedtakId = "vedtakId",
                     sakId = sak.id,
                     virkningsperiode = 1.januar(2024) til 1.mars(2024),
                 )
@@ -85,8 +80,7 @@ class HentVedtakPerioderRouteTest {
                         status = "Aktiv",
                     ),
                 )
-                val vedtakService = HentVedtakPerioderService(vedtakRepo, arenaClient, fixedClock)
-                coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(listOf(arenaVedtak))
+                val vedtakService = HentVedtakPerioderService(vedtakRepo, ArenaFakeClient(vedtak = listOf(arenaVedtak)), fixedClock)
 
                 val systembruker = Systembruker(
                     roller = Systembrukerroller(listOf(Systembrukerrolle.LES_VEDTAK)),
@@ -151,7 +145,7 @@ class HentVedtakPerioderRouteTest {
                                             "vedtakstidspunkt": "2023-08-01T09:00:00+02:00"
                                           },
                                           {
-                                            "vedtakId": "vedtakId",
+                                            "vedtakId": "${tpVedtak.vedtakId}",
                                             "rettighet": "TILTAKSPENGER",
                                             "periode": {
                                               "fraOgMed": "2024-01-01",
@@ -183,7 +177,7 @@ class HentVedtakPerioderRouteTest {
                         body =
                         """
                         {
-                            "ident": "12845678910",
+                            "ident": "${sak.fnr.verdi}",
                             "fom": "2023-01-01",
                             "tom": "2024-12-31"
                         }
@@ -201,9 +195,8 @@ class HentVedtakPerioderRouteTest {
                 val tac = this
                 val sakRepo = testDataHelper.sakRepo
                 val vedtakRepo = testDataHelper.vedtakRepo
-                val arenaClient = mockk<ArenaClient>()
 
-                val fnr = Fnr.fromString("12845678911")
+                val fnr = Fnr.random()
                 val sak = SakMother.sak(fnr = fnr)
                 sakRepo.lagre(sak)
                 val tpVedtakMedBarnetillegg = VedtakMother.tiltakspengerVedtak(
@@ -259,8 +252,11 @@ class HentVedtakPerioderRouteTest {
                         status = "Aktiv",
                     ),
                 )
-                val vedtakService = HentVedtakPerioderService(vedtakRepo, arenaClient, fixedClock)
-                coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(listOf(arenaVedtakFraTpsakKilde, arenaVedtakUtenRett))
+                val vedtakService = HentVedtakPerioderService(
+                    vedtakRepo,
+                    ArenaFakeClient(vedtak = listOf(arenaVedtakFraTpsakKilde, arenaVedtakUtenRett)),
+                    fixedClock,
+                )
 
                 val systembruker = Systembruker(
                     roller = Systembrukerroller(listOf(Systembrukerrolle.LES_VEDTAK)),
@@ -377,7 +373,7 @@ class HentVedtakPerioderRouteTest {
                         body =
                         """
                             {
-                                "ident": "12845678911",
+                                "ident": "${fnr.verdi}",
                                 "fom": "2023-01-01",
                                 "tom": "2024-12-31"
                             }
@@ -394,10 +390,8 @@ class HentVedtakPerioderRouteTest {
             withMigratedDb { testDataHelper ->
                 val tac = this
                 val vedtakRepo = testDataHelper.vedtakRepo
-                val arenaClient = mockk<ArenaClient>()
 
-                val vedtakService = HentVedtakPerioderService(vedtakRepo, arenaClient, fixedClock)
-                coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(emptyList())
+                val vedtakService = HentVedtakPerioderService(vedtakRepo, ArenaFakeClient(), fixedClock)
 
                 val systembruker = Systembruker(
                     roller = Systembrukerroller(listOf(Systembrukerrolle.LES_VEDTAK)),
@@ -433,7 +427,7 @@ class HentVedtakPerioderRouteTest {
                         body =
                         """
                         {
-                            "ident": "12845678910"
+                            "ident": "${Fnr.random().verdi}"
                         }
                         """.trimIndent(),
                     )
@@ -449,20 +443,16 @@ class HentVedtakPerioderRouteTest {
                 val tac = this
                 val sakRepo = testDataHelper.sakRepo
                 val vedtakRepo = testDataHelper.vedtakRepo
-                val arenaClient = mockk<ArenaClient>()
 
-                val fnr = Fnr.fromString("12845678910")
-                val sak = SakMother.sak(fnr = fnr)
+                val sak = SakMother.sak()
                 sakRepo.lagre(sak)
                 val tpVedtak = VedtakMother.tiltakspengerVedtak(
-                    vedtakId = "vedtakId",
                     sakId = sak.id,
                     virkningsperiode = 1.januar(2024) til 1.mars(2024),
                     rettighet = TiltakspengerVedtak.Rettighet.AVSLAG,
                 )
                 vedtakRepo.lagre(tpVedtak)
-                val vedtakService = HentVedtakPerioderService(vedtakRepo, arenaClient, fixedClock)
-                coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(emptyList())
+                val vedtakService = HentVedtakPerioderService(vedtakRepo, ArenaFakeClient(), fixedClock)
 
                 val systembruker = Systembruker(
                     roller = Systembrukerroller(listOf(Systembrukerrolle.LES_VEDTAK)),
@@ -498,7 +488,7 @@ class HentVedtakPerioderRouteTest {
                         body =
                         """
                         {
-                            "ident": "12845678910",
+                            "ident": "${sak.fnr.verdi}",
                             "fom": "2023-01-01",
                             "tom": "2024-12-31"
                         }
@@ -516,20 +506,16 @@ class HentVedtakPerioderRouteTest {
                 val tac = this
                 val sakRepo = testDataHelper.sakRepo
                 val vedtakRepo = testDataHelper.vedtakRepo
-                val arenaClient = mockk<ArenaClient>()
 
-                val fnr = Fnr.fromString("12845678910")
-                val sak = SakMother.sak(fnr = fnr)
+                val sak = SakMother.sak()
                 sakRepo.lagre(sak)
                 val tpVedtak = VedtakMother.tiltakspengerVedtak(
-                    vedtakId = "vedtakId",
                     sakId = sak.id,
                     virkningsperiode = 1.januar(2024) til 1.mars(2024),
                 )
                 vedtakRepo.lagre(tpVedtak)
 
-                val vedtakService = HentVedtakPerioderService(vedtakRepo, arenaClient, fixedClock)
-                coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(emptyList())
+                val vedtakService = HentVedtakPerioderService(vedtakRepo, ArenaFakeClient(), fixedClock)
 
                 val systembruker = Systembruker(
                     roller = Systembrukerroller(listOf(Systembrukerrolle.LES_VEDTAK)),
@@ -559,7 +545,7 @@ class HentVedtakPerioderRouteTest {
                                 """
                                         [
                                           {
-                                            "vedtakId": "vedtakId",
+                                            "vedtakId": "${tpVedtak.vedtakId}",
                                             "rettighet": "TILTAKSPENGER",
                                             "periode": {
                                               "fraOgMed": "2024-01-01",
@@ -591,7 +577,7 @@ class HentVedtakPerioderRouteTest {
                         body =
                         """
                         {
-                            "ident": "12845678910"
+                            "ident": "${sak.fnr.verdi}"
                         }
                         """.trimIndent(),
                     )
@@ -607,28 +593,23 @@ class HentVedtakPerioderRouteTest {
                 val tac = this
                 val sakRepo = testDataHelper.sakRepo
                 val vedtakRepo = testDataHelper.vedtakRepo
-                val arenaClient = mockk<ArenaClient>()
 
-                val fnr = Fnr.fromString("12845678910")
-                val sak = SakMother.sak(fnr = fnr)
+                val sak = SakMother.sak()
                 sakRepo.lagre(sak)
                 val tpVedtak = VedtakMother.tiltakspengerVedtak(
-                    vedtakId = "vedtakId",
                     sakId = sak.id,
                     virkningsperiode = 1.januar(2024) til 1.mars(2024),
                 )
                 vedtakRepo.lagre(tpVedtak)
 
                 val tpVedtakStanset = VedtakMother.tiltakspengerVedtak(
-                    vedtakId = "vedtakId2",
                     sakId = sak.id,
                     rettighet = TiltakspengerVedtak.Rettighet.STANS,
                     virkningsperiode = 1.februar(2024) til 1.mars(2024),
                 )
                 vedtakRepo.lagre(tpVedtakStanset)
 
-                val vedtakService = HentVedtakPerioderService(vedtakRepo, arenaClient, fixedClock)
-                coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(emptyList())
+                val vedtakService = HentVedtakPerioderService(vedtakRepo, ArenaFakeClient(), fixedClock)
 
                 val systembruker = Systembruker(
                     roller = Systembrukerroller(listOf(Systembrukerrolle.LES_VEDTAK)),
@@ -658,7 +639,7 @@ class HentVedtakPerioderRouteTest {
                                 """
                                         [
                                           {
-                                            "vedtakId": "vedtakId",
+                                            "vedtakId": "${tpVedtak.vedtakId}",
                                             "rettighet": "TILTAKSPENGER",
                                             "periode": {
                                               "fraOgMed": "2024-01-01",
@@ -683,7 +664,7 @@ class HentVedtakPerioderRouteTest {
                                             "vedtakstidspunkt": "2021-01-01T00:00:00+01:00"
                                           },
                                           {
-                                            "vedtakId": "vedtakId2",
+                                            "vedtakId": "${tpVedtakStanset.vedtakId}",
                                             "rettighet": "INGENTING",
                                             "periode": {
                                               "fraOgMed": "2024-02-01",
@@ -710,7 +691,7 @@ class HentVedtakPerioderRouteTest {
                         body =
                         """
                         {
-                            "ident": "12845678910"
+                            "ident": "${sak.fnr.verdi}"
                         }
                         """.trimIndent(),
                     )
@@ -731,7 +712,7 @@ class HentVedtakPerioderRouteTest {
             val token = tac.jwtGenerator.createJwtForSystembruker(roles = listOf("les-vedtak"))
             texasClient.leggTilSystembruker(token, systembruker)
 
-            val vedtakService = mockk<HentVedtakPerioderService>(relaxed = true)
+            val vedtakService = HentVedtakPerioderService(FakeVedtakRepo(), ArenaFakeClient(), fixedClock)
             testApplication {
                 application {
                     jacksonSerialization()
@@ -782,7 +763,7 @@ class HentVedtakPerioderRouteTest {
             val token = tac.jwtGenerator.createJwtForSystembruker(roles = listOf("les-vedtak"))
             texasClient.leggTilSystembruker(token, systembruker)
 
-            val vedtakService = mockk<HentVedtakPerioderService>(relaxed = true)
+            val vedtakService = HentVedtakPerioderService(FakeVedtakRepo(), ArenaFakeClient(), fixedClock)
             testApplication {
                 application {
                     jacksonSerialization()
@@ -833,7 +814,7 @@ class HentVedtakPerioderRouteTest {
             val token = tac.jwtGenerator.createJwtForSystembruker(roles = listOf("les-vedtak"))
             texasClient.leggTilSystembruker(token, systembruker)
 
-            val vedtakService = mockk<HentVedtakPerioderService>(relaxed = true)
+            val vedtakService = HentVedtakPerioderService(FakeVedtakRepo(), ArenaFakeClient(), fixedClock)
             testApplication {
                 application {
                     jacksonSerialization()
@@ -884,7 +865,7 @@ class HentVedtakPerioderRouteTest {
             val token = tac.jwtGenerator.createJwtForSystembruker(roles = listOf("les-vedtak"))
             texasClient.leggTilSystembruker(token, systembruker)
 
-            val vedtakService = mockk<HentVedtakPerioderService>(relaxed = true)
+            val vedtakService = HentVedtakPerioderService(FakeVedtakRepo(), ArenaFakeClient(), fixedClock)
             testApplication {
                 application {
                     jacksonSerialization()
@@ -939,7 +920,13 @@ class HentVedtakPerioderRouteTest {
                     setupAuthentication(texasClient)
                     routing {
                         authenticate(IdentityProvider.AZUREAD.value) {
-                            hentVedtakPerioderRoute(hentVedtakPerioderService = mockk(relaxed = true))
+                            hentVedtakPerioderRoute(
+                                hentVedtakPerioderService = HentVedtakPerioderService(
+                                    FakeVedtakRepo(),
+                                    ArenaFakeClient(),
+                                    fixedClock,
+                                ),
+                            )
                         }
                     }
                 }
@@ -975,9 +962,7 @@ class HentVedtakPerioderRouteTest {
             val token = tac.jwtGenerator.createJwtForSystembruker(roles = listOf("les-vedtak"))
             texasClient.leggTilSystembruker(token, systembruker)
 
-            val arenaClient = mockk<ArenaClient>()
-            coEvery { arenaClient.hentVedtak(any(), any()) } returns uventetStatusFeil()
-            val vedtakService = HentVedtakPerioderService(mockk(relaxed = true), arenaClient, fixedClock)
+            val vedtakService = HentVedtakPerioderService(FakeVedtakRepo(), ArenaFakeClient(feiler = true), fixedClock)
             testApplication {
                 application {
                     jacksonSerialization()
@@ -1085,9 +1070,7 @@ class HentVedtakPerioderRouteTest {
     fun `hent vedtaksperioder - ukjent felt i request ignoreres - 200`() {
         with(TestApplicationContext()) {
             withMigratedDb { testDataHelper ->
-                val arenaClient = mockk<ArenaClient>()
-                coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(emptyList())
-                val vedtakService = HentVedtakPerioderService(testDataHelper.vedtakRepo, arenaClient, fixedClock)
+                val vedtakService = HentVedtakPerioderService(testDataHelper.vedtakRepo, ArenaFakeClient(), fixedClock)
                 val token = systembrukerTokenMedLesVedtak()
                 testApplication {
                     configureTestApplication(
@@ -1103,7 +1086,7 @@ class HentVedtakPerioderRouteTest {
                             body = ForventetBody.Json("[]"),
                             contentType = "application/json",
                         ),
-                        body = """{"ident": "12845678910", "ukjentFelt": "ignoreres i dag"}""",
+                        body = """{"ident": "${Fnr.random().verdi}", "ukjentFelt": "ignoreres i dag"}""",
                     )
                 }
             }

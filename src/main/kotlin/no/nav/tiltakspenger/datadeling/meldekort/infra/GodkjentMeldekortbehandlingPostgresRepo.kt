@@ -4,13 +4,13 @@ import arrow.core.toNonEmptyListOrThrow
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotliquery.Row
 import no.nav.tiltakspenger.datadeling.infra.db.prefixColumn
-import no.nav.tiltakspenger.datadeling.infra.db.toPGObject
 import no.nav.tiltakspenger.datadeling.meldekort.GodkjentMeldekortbehandling
 import no.nav.tiltakspenger.datadeling.meldekort.GodkjentMeldekortbehandlingRepo
 import no.nav.tiltakspenger.libs.common.MeldekortId
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.json.objectMapper
+import no.nav.tiltakspenger.libs.json.serialize
 import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.libs.persistering.infra.PostgresSessionFactory
 import no.nav.tiltakspenger.libs.persistering.infra.sqlQuery
@@ -68,7 +68,7 @@ class GodkjentMeldekortbehandlingPostgresRepo(
                     ) values (
                         :meldekortbehandling_id,
                         :sak_id,
-                        :meldeperioder,
+                        :meldeperioder::jsonb,
                         :vedtatt_tidspunkt,
                         :behandlet_automatisk,
                         :fra_og_med,
@@ -82,7 +82,7 @@ class GodkjentMeldekortbehandlingPostgresRepo(
                     )
                     on conflict (meldekortbehandling_id) do update set
                         sak_id = :sak_id,
-                        meldeperioder = :meldeperioder,
+                        meldeperioder = :meldeperioder::jsonb,
                         vedtatt_tidspunkt = :vedtatt_tidspunkt,
                         behandlet_automatisk = :behandlet_automatisk,
                         fra_og_med = :fra_og_med,
@@ -96,7 +96,7 @@ class GodkjentMeldekortbehandlingPostgresRepo(
                 """,
                     "meldekortbehandling_id" to meldekort.meldekortbehandlingId.toString(),
                     "sak_id" to meldekort.sakId.toString(),
-                    "meldeperioder" to toPGObject(meldekort.meldeperioder.map { MeldeperiodeDb.fromDomain(it) }),
+                    "meldeperioder" to serialize(meldekort.meldeperioder.map { MeldeperiodeDb.fromDomain(it) }),
                     "vedtatt_tidspunkt" to meldekort.vedtattTidspunkt,
                     "behandlet_automatisk" to meldekort.behandletAutomatisk,
                     "fra_og_med" to meldekort.fraOgMed,

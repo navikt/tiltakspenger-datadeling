@@ -26,10 +26,10 @@ class TestDataHelper(
 }
 
 /**
- * @param runIsolated Tømmer databasen før denne testen for kjøre i isolasjon.
+ * @param runIsolated Tømmer databasen før denne testen for å kjøre i isolasjon.
  * Brukes når man gjør operasjoner på tvers av saker.
  */
-fun withMigratedDb(runIsolated: Boolean = true, test: (TestDataHelper) -> Unit) {
+fun withMigratedDb(runIsolated: Boolean = false, test: (TestDataHelper) -> Unit) {
     testDatabaseManager.withMigratedDb(runIsolated = runIsolated) { dataSource ->
         test(TestDataHelper(dataSource))
     }

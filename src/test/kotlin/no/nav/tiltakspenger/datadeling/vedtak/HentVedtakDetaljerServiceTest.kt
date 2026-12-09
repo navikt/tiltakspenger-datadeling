@@ -1,14 +1,9 @@
 package no.nav.tiltakspenger.datadeling.vedtak
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
-import io.mockk.coEvery
-import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
+import no.nav.tiltakspenger.datadeling.fakes.FakeVedtakRepo
 import no.nav.tiltakspenger.datadeling.sak.Sak
-import no.nav.tiltakspenger.datadeling.vedtak.HentVedtakDetaljerService
-import no.nav.tiltakspenger.datadeling.vedtak.TiltakspengeVedtakMedSak
-import no.nav.tiltakspenger.datadeling.vedtak.TiltakspengerVedtak
-import no.nav.tiltakspenger.datadeling.vedtak.VedtakRepo
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksnummer
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
@@ -16,6 +11,7 @@ import no.nav.tiltakspenger.libs.dato.desember
 import no.nav.tiltakspenger.libs.dato.februar
 import no.nav.tiltakspenger.libs.dato.januar
 import no.nav.tiltakspenger.libs.dato.mars
+import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.libs.periode.til
 import org.junit.jupiter.api.Test
 import java.time.LocalDateTime
@@ -24,6 +20,12 @@ class HentVedtakDetaljerServiceTest {
     private val periode2022 = 1.januar(2022) til 31.desember(2022)
     val ident = "01834567891"
     val fnr = Fnr.fromString(ident)
+
+    private fun vedtakRepoMed(vedtak: List<TiltakspengeVedtakMedSak>): VedtakRepo =
+        object : VedtakRepo by FakeVedtakRepo() {
+            override fun hentForFnrOgPeriode(fnr: Fnr, periode: Periode): List<TiltakspengeVedtakMedSak> =
+                if (fnr == this@HentVedtakDetaljerServiceTest.fnr) vedtak else emptyList()
+        }
 
     @Test
     fun `hentVedtakDetaljer - enkelt innvilget vedtak`() {
@@ -53,9 +55,7 @@ class HentVedtakDetaljerServiceTest {
                     ),
                 ),
             )
-            val vedtakRepo = mockk<VedtakRepo>()
-            val vedtakService = HentVedtakDetaljerService(vedtakRepo)
-            coEvery { vedtakRepo.hentForFnrOgPeriode(fnr, any()) } returns expectedVedtakFraVedtak
+            val vedtakService = HentVedtakDetaljerService(vedtakRepoMed(expectedVedtakFraVedtak))
             val result = vedtakService.hentVedtakDetaljer(fnr, periode2022)
             result shouldContainExactlyInAnyOrder expectedVedtakFraVedtak
         }
@@ -112,9 +112,7 @@ class HentVedtakDetaljerServiceTest {
                     ),
                 ),
             )
-            val vedtakRepo = mockk<VedtakRepo>()
-            val vedtakService = HentVedtakDetaljerService(vedtakRepo)
-            coEvery { vedtakRepo.hentForFnrOgPeriode(fnr, any()) } returns expectedVedtakFraVedtak
+            val vedtakService = HentVedtakDetaljerService(vedtakRepoMed(expectedVedtakFraVedtak))
             val result = vedtakService.hentVedtakDetaljer(fnr, periode2022)
             result shouldContainExactlyInAnyOrder expectedVedtakFraVedtak
         }
@@ -171,9 +169,7 @@ class HentVedtakDetaljerServiceTest {
                     ),
                 ),
             )
-            val vedtakRepo = mockk<VedtakRepo>()
-            val vedtakService = HentVedtakDetaljerService(vedtakRepo)
-            coEvery { vedtakRepo.hentForFnrOgPeriode(fnr, any()) } returns vedtaksliste
+            val vedtakService = HentVedtakDetaljerService(vedtakRepoMed(vedtaksliste))
             val result = vedtakService.hentVedtakDetaljer(fnr, periode2022)
             result shouldBe listOf(
                 TiltakspengeVedtakMedSak(
@@ -254,9 +250,7 @@ class HentVedtakDetaljerServiceTest {
                     ),
                 ),
             )
-            val vedtakRepo = mockk<VedtakRepo>()
-            val vedtakService = HentVedtakDetaljerService(vedtakRepo)
-            coEvery { vedtakRepo.hentForFnrOgPeriode(fnr, any()) } returns vedtaksliste
+            val vedtakService = HentVedtakDetaljerService(vedtakRepoMed(vedtaksliste))
             val result = vedtakService.hentVedtakDetaljer(fnr, periode2022)
             result shouldBe emptyList()
         }
@@ -313,9 +307,7 @@ class HentVedtakDetaljerServiceTest {
                     ),
                 ),
             )
-            val vedtakRepo = mockk<VedtakRepo>()
-            val vedtakService = HentVedtakDetaljerService(vedtakRepo)
-            coEvery { vedtakRepo.hentForFnrOgPeriode(fnr, any()) } returns vedtaksliste
+            val vedtakService = HentVedtakDetaljerService(vedtakRepoMed(vedtaksliste))
             val result = vedtakService.hentVedtakDetaljer(fnr, periode2022)
             result shouldBe listOf(
                 TiltakspengeVedtakMedSak(
@@ -396,9 +388,7 @@ class HentVedtakDetaljerServiceTest {
                     ),
                 ),
             )
-            val vedtakRepo = mockk<VedtakRepo>()
-            val vedtakService = HentVedtakDetaljerService(vedtakRepo)
-            coEvery { vedtakRepo.hentForFnrOgPeriode(fnr, any()) } returns expectedVedtakFraVedtak
+            val vedtakService = HentVedtakDetaljerService(vedtakRepoMed(expectedVedtakFraVedtak))
             val result = vedtakService.hentVedtakDetaljer(fnr, periode2022)
             result shouldBe emptyList()
         }
@@ -457,9 +447,7 @@ class HentVedtakDetaljerServiceTest {
                 innvilgetVedtak,
                 avslag,
             )
-            val vedtakRepo = mockk<VedtakRepo>()
-            val vedtakService = HentVedtakDetaljerService(vedtakRepo)
-            coEvery { vedtakRepo.hentForFnrOgPeriode(fnr, any()) } returns expectedVedtakFraVedtak
+            val vedtakService = HentVedtakDetaljerService(vedtakRepoMed(expectedVedtakFraVedtak))
             val result = vedtakService.hentVedtakDetaljer(fnr, periode2022)
             result shouldContainExactlyInAnyOrder listOf(innvilgetVedtak)
         }

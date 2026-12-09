@@ -1,13 +1,14 @@
 package no.nav.tiltakspenger.datadeling.vedtak.infra.routes
 
+import io.github.oshai.kotlinlogging.KotlinLogging
+import io.kotest.matchers.shouldBe
 import io.ktor.server.auth.authenticate
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
-import io.mockk.coEvery
-import io.mockk.mockk
 import no.nav.tiltakspenger.datadeling.Systembruker
 import no.nav.tiltakspenger.datadeling.Systembrukerrolle
 import no.nav.tiltakspenger.datadeling.Systembrukerroller
+import no.nav.tiltakspenger.datadeling.fakes.FakeVedtakRepo
 import no.nav.tiltakspenger.datadeling.infra.jacksonSerialization
 import no.nav.tiltakspenger.datadeling.infra.setupAuthentication
 import no.nav.tiltakspenger.datadeling.sak.Sak
@@ -18,6 +19,7 @@ import no.nav.tiltakspenger.datadeling.vedtak.BarnetilleggPeriode
 import no.nav.tiltakspenger.datadeling.vedtak.HentVedtakDetaljerService
 import no.nav.tiltakspenger.datadeling.vedtak.TiltakspengeVedtakMedSak
 import no.nav.tiltakspenger.datadeling.vedtak.TiltakspengerVedtak
+import no.nav.tiltakspenger.datadeling.vedtak.VedtakRepo
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksnummer
 import no.nav.tiltakspenger.libs.common.fixedClock
@@ -41,42 +43,50 @@ import java.time.LocalDateTime
 class HentVedtakDetaljerRouteTest {
     private val satser2024 = Satser.sats(1.januar(2024))
 
+    private fun vedtakServiceMed(vedtak: List<TiltakspengeVedtakMedSak>): HentVedtakDetaljerService =
+        HentVedtakDetaljerService(
+            object : VedtakRepo by FakeVedtakRepo() {
+                override fun hentForFnrOgPeriode(fnr: Fnr, periode: Periode): List<TiltakspengeVedtakMedSak> = vedtak
+            },
+        )
+
     @Test
     fun `et vedtak med tiltakspenger`() {
         with(TestApplicationContext()) {
             val tac = this
 
-            val vedtakService = mockk<HentVedtakDetaljerService>(relaxed = true)
             val virkningsperiode = Periode(LocalDate.of(2020, 1, 1), LocalDate.of(2024, 12, 31))
-            coEvery { vedtakService.hentVedtakDetaljer(any(), any()) } returns listOf(
-                TiltakspengeVedtakMedSak(
-                    vedtak = TiltakspengerVedtak(
-                        virkningsperiode = virkningsperiode,
-                        innvilgelsesperiode = virkningsperiode,
-                        omgjørRammevedtakId = null,
-                        omgjortAvRammevedtakId = null,
-                        rettighet = TiltakspengerVedtak.Rettighet.TILTAKSPENGER,
-                        vedtakId = "v1",
-                        sakId = SakId.fromString("sak_01ARZ3NDEKTSV4RRFFQ69G5FAV"),
-                        mottattTidspunkt = LocalDateTime.parse("2021-01-01T00:00:00.000"),
-                        opprettet = LocalDateTime.parse("2021-01-01T00:00:00.000"),
-                        barnetillegg = Barnetillegg(
-                            perioder = listOf(
-                                BarnetilleggPeriode(
-                                    antallBarn = 1,
-                                    periode = Periode(virkningsperiode.fraOgMed, virkningsperiode.tilOgMed),
+            val vedtakService = vedtakServiceMed(
+                listOf(
+                    TiltakspengeVedtakMedSak(
+                        vedtak = TiltakspengerVedtak(
+                            virkningsperiode = virkningsperiode,
+                            innvilgelsesperiode = virkningsperiode,
+                            omgjørRammevedtakId = null,
+                            omgjortAvRammevedtakId = null,
+                            rettighet = TiltakspengerVedtak.Rettighet.TILTAKSPENGER,
+                            vedtakId = "v1",
+                            sakId = SakId.fromString("sak_01ARZ3NDEKTSV4RRFFQ69G5FAV"),
+                            mottattTidspunkt = LocalDateTime.parse("2021-01-01T00:00:00.000"),
+                            opprettet = LocalDateTime.parse("2021-01-01T00:00:00.000"),
+                            barnetillegg = Barnetillegg(
+                                perioder = listOf(
+                                    BarnetilleggPeriode(
+                                        antallBarn = 1,
+                                        periode = Periode(virkningsperiode.fraOgMed, virkningsperiode.tilOgMed),
+                                    ),
                                 ),
                             ),
+                            valgteHjemlerHarIkkeRettighet = null,
+                            saksnummer = Saksnummer("202401011001"),
+                            fnr = Fnr.fromString("12845678901"),
                         ),
-                        valgteHjemlerHarIkkeRettighet = null,
-                        saksnummer = Saksnummer("202401011001"),
-                        fnr = Fnr.fromString("12845678901"),
-                    ),
-                    sak = Sak(
-                        id = SakId.fromString("sak_01ARZ3NDEKTSV4RRFFQ69G5FAV"),
-                        saksnummer = Saksnummer("202401011001"),
-                        fnr = Fnr.random(),
-                        opprettet = LocalDateTime.parse("2020-01-01T00:00:00.000"),
+                        sak = Sak(
+                            id = SakId.fromString("sak_01ARZ3NDEKTSV4RRFFQ69G5FAV"),
+                            saksnummer = Saksnummer("202401011001"),
+                            fnr = Fnr.random(),
+                            opprettet = LocalDateTime.parse("2020-01-01T00:00:00.000"),
+                        ),
                     ),
                 ),
             )
@@ -147,56 +157,55 @@ class HentVedtakDetaljerRouteTest {
         with(TestApplicationContext()) {
             val tac = this
 
-            val vedtakService = mockk<HentVedtakDetaljerService>(relaxed = true)
             val virkningsperiode = Periode(LocalDate.of(2024, 1, 1), LocalDate.of(2024, 6, 30))
-            coEvery { vedtakService.hentVedtakDetaljer(any(), any()) } returns listOf(
-                TiltakspengeVedtakMedSak(
-                    vedtak = TiltakspengerVedtak(
-                        virkningsperiode = virkningsperiode,
-                        innvilgelsesperiode = virkningsperiode,
-                        omgjørRammevedtakId = null,
-                        omgjortAvRammevedtakId = null,
-                        rettighet = TiltakspengerVedtak.Rettighet.TILTAKSPENGER,
-                        vedtakId = "v1",
-                        sakId = SakId.fromString("sak_01ARZ3NDEKTSV4RRFFQ69G5FAV"),
-                        mottattTidspunkt = LocalDateTime.parse("2024-01-01T00:00:00.000"),
-                        opprettet = LocalDateTime.parse("2024-01-01T00:00:00.000"),
-                        barnetillegg = null,
-                        valgteHjemlerHarIkkeRettighet = null,
-                        saksnummer = Saksnummer("202401011001"),
-                        fnr = Fnr.fromString("12845678901"),
-                    ),
-                    sak = Sak(
-                        id = SakId.fromString("sak_01ARZ3NDEKTSV4RRFFQ69G5FAV"),
-                        saksnummer = saksnummer,
-                        fnr = fnr,
-                        opprettet = LocalDateTime.parse("2020-01-01T00:00:00.000"),
-                    ),
+            val innvilgetVedtak = TiltakspengeVedtakMedSak(
+                vedtak = TiltakspengerVedtak(
+                    virkningsperiode = virkningsperiode,
+                    innvilgelsesperiode = virkningsperiode,
+                    omgjørRammevedtakId = null,
+                    omgjortAvRammevedtakId = null,
+                    rettighet = TiltakspengerVedtak.Rettighet.TILTAKSPENGER,
+                    vedtakId = "v1",
+                    sakId = SakId.fromString("sak_01ARZ3NDEKTSV4RRFFQ69G5FAV"),
+                    mottattTidspunkt = LocalDateTime.parse("2024-01-01T00:00:00.000"),
+                    opprettet = LocalDateTime.parse("2024-01-01T00:00:00.000"),
+                    barnetillegg = null,
+                    valgteHjemlerHarIkkeRettighet = null,
+                    saksnummer = Saksnummer("202401011001"),
+                    fnr = Fnr.fromString("12845678901"),
                 ),
-                TiltakspengeVedtakMedSak(
-                    vedtak = TiltakspengerVedtak(
-                        virkningsperiode = 1.juli(2024) til 31.desember(2024),
-                        innvilgelsesperiode = 1.juli(2024) til 31.desember(2024),
-                        omgjørRammevedtakId = null,
-                        omgjortAvRammevedtakId = null,
-                        rettighet = TiltakspengerVedtak.Rettighet.STANS,
-                        vedtakId = "v2",
-                        sakId = SakId.fromString("sak_01ARZ3NDEKTSV4RRFFQ69G5FAV"),
-                        mottattTidspunkt = LocalDateTime.parse("2024-01-01T00:00:00.000"),
-                        opprettet = LocalDateTime.parse("2024-01-01T00:00:00.000"),
-                        barnetillegg = null,
-                        valgteHjemlerHarIkkeRettighet = listOf(TiltakspengerVedtak.ValgtHjemmelHarIkkeRettighet.DELTAR_IKKE_PA_ARBEIDSMARKEDSTILTAK),
-                        saksnummer = Saksnummer("202401011001"),
-                        fnr = Fnr.fromString("12845678901"),
-                    ),
-                    sak = Sak(
-                        id = SakId.fromString("sak_01ARZ3NDEKTSV4RRFFQ69G5FAV"),
-                        saksnummer = saksnummer,
-                        fnr = fnr,
-                        opprettet = LocalDateTime.parse("2020-01-01T00:00:00.000"),
-                    ),
+                sak = Sak(
+                    id = SakId.fromString("sak_01ARZ3NDEKTSV4RRFFQ69G5FAV"),
+                    saksnummer = saksnummer,
+                    fnr = fnr,
+                    opprettet = LocalDateTime.parse("2020-01-01T00:00:00.000"),
                 ),
             )
+            val stansVedtak = TiltakspengeVedtakMedSak(
+                vedtak = TiltakspengerVedtak(
+                    virkningsperiode = 1.juli(2024) til 31.desember(2024),
+                    innvilgelsesperiode = 1.juli(2024) til 31.desember(2024),
+                    omgjørRammevedtakId = null,
+                    omgjortAvRammevedtakId = null,
+                    rettighet = TiltakspengerVedtak.Rettighet.STANS,
+                    vedtakId = "v2",
+                    sakId = SakId.fromString("sak_01ARZ3NDEKTSV4RRFFQ69G5FAV"),
+                    mottattTidspunkt = LocalDateTime.parse("2024-01-02T00:00:00.000"),
+                    opprettet = LocalDateTime.parse("2024-01-02T00:00:00.000"),
+                    barnetillegg = null,
+                    valgteHjemlerHarIkkeRettighet = listOf(TiltakspengerVedtak.ValgtHjemmelHarIkkeRettighet.DELTAR_IKKE_PA_ARBEIDSMARKEDSTILTAK),
+                    saksnummer = Saksnummer("202401011001"),
+                    fnr = Fnr.fromString("12845678901"),
+                ),
+                sak = Sak(
+                    id = SakId.fromString("sak_01ARZ3NDEKTSV4RRFFQ69G5FAV"),
+                    saksnummer = saksnummer,
+                    fnr = fnr,
+                    opprettet = LocalDateTime.parse("2020-01-01T00:00:00.000"),
+                ),
+            )
+            stansVedtak.toVedtakDetaljerResponse(KotlinLogging.logger {}, LocalDate.now(fixedClock)).rettighet shouldBe VedtakDetaljerResponse.RettighetResponseJson.INGENTING
+            val vedtakService = vedtakServiceMed(listOf(innvilgetVedtak, stansVedtak))
             val systembruker = Systembruker(
                 roller = Systembrukerroller(listOf(Systembrukerrolle.LES_VEDTAK)),
                 klientnavn = "klientnavn",
@@ -238,17 +247,6 @@ class HentVedtakDetaljerRouteTest {
                               "kilde":"tp",
                               "sats":${satser2024.sats},
                               "satsBarnetillegg":0
-                            },
-                            {
-                              "fom":"2024-07-01",
-                              "tom":"2024-12-31",
-                              "rettighet":"INGENTING",
-                              "vedtakId": "v2",  
-                              "sakId": "sak_01ARZ3NDEKTSV4RRFFQ69G5FAV",  
-                              "saksnummer":"202401011001",
-                              "kilde":"tp",
-                              "sats":null,
-                              "satsBarnetillegg":null
                             }
                             ]
                             """.trimIndent(),
@@ -273,29 +271,30 @@ class HentVedtakDetaljerRouteTest {
         with(TestApplicationContext()) {
             val tac = this
 
-            val vedtakService = mockk<HentVedtakDetaljerService>(relaxed = true)
-            coEvery { vedtakService.hentVedtakDetaljer(any(), any()) } returns listOf(
-                TiltakspengeVedtakMedSak(
-                    vedtak = TiltakspengerVedtak(
-                        virkningsperiode = 1.januar(2020) til 31.desember(2024),
-                        innvilgelsesperiode = 1.januar(2020) til 31.desember(2024),
-                        omgjørRammevedtakId = null,
-                        omgjortAvRammevedtakId = null,
-                        rettighet = TiltakspengerVedtak.Rettighet.TILTAKSPENGER,
-                        vedtakId = "v1",
-                        sakId = SakId.fromString("sak_01ARZ3NDEKTSV4RRFFQ69G5FAV"),
-                        mottattTidspunkt = LocalDateTime.parse("2021-01-01T00:00:00.000"),
-                        opprettet = LocalDateTime.parse("2021-01-01T00:00:00.000"),
-                        barnetillegg = null,
-                        valgteHjemlerHarIkkeRettighet = null,
-                        saksnummer = Saksnummer("202401011001"),
-                        fnr = Fnr.fromString("12845678901"),
-                    ),
-                    sak = Sak(
-                        id = SakId.fromString("sak_01ARZ3NDEKTSV4RRFFQ69G5FAV"),
-                        saksnummer = Saksnummer("202401011001"),
-                        fnr = Fnr.random(),
-                        opprettet = LocalDateTime.parse("2020-01-01T00:00:00.000"),
+            val vedtakService = vedtakServiceMed(
+                listOf(
+                    TiltakspengeVedtakMedSak(
+                        vedtak = TiltakspengerVedtak(
+                            virkningsperiode = 1.januar(2020) til 31.desember(2024),
+                            innvilgelsesperiode = 1.januar(2020) til 31.desember(2024),
+                            omgjørRammevedtakId = null,
+                            omgjortAvRammevedtakId = null,
+                            rettighet = TiltakspengerVedtak.Rettighet.TILTAKSPENGER,
+                            vedtakId = "v1",
+                            sakId = SakId.fromString("sak_01ARZ3NDEKTSV4RRFFQ69G5FAV"),
+                            mottattTidspunkt = LocalDateTime.parse("2021-01-01T00:00:00.000"),
+                            opprettet = LocalDateTime.parse("2021-01-01T00:00:00.000"),
+                            barnetillegg = null,
+                            valgteHjemlerHarIkkeRettighet = null,
+                            saksnummer = Saksnummer("202401011001"),
+                            fnr = Fnr.fromString("12845678901"),
+                        ),
+                        sak = Sak(
+                            id = SakId.fromString("sak_01ARZ3NDEKTSV4RRFFQ69G5FAV"),
+                            saksnummer = Saksnummer("202401011001"),
+                            fnr = Fnr.random(),
+                            opprettet = LocalDateTime.parse("2020-01-01T00:00:00.000"),
+                        ),
                     ),
                 ),
             )
@@ -362,7 +361,7 @@ class HentVedtakDetaljerRouteTest {
         with(TestApplicationContext()) {
             val tac = this
 
-            val vedtakService = mockk<HentVedtakDetaljerService>(relaxed = true)
+            val vedtakService = HentVedtakDetaljerService(FakeVedtakRepo())
             val systembruker = Systembruker(
                 roller = Systembrukerroller(listOf(Systembrukerrolle.LES_VEDTAK)),
                 klientnavn = "klientnavn",
@@ -416,7 +415,7 @@ class HentVedtakDetaljerRouteTest {
         with(TestApplicationContext()) {
             val tac = this
 
-            val vedtakService = mockk<HentVedtakDetaljerService>(relaxed = true)
+            val vedtakService = HentVedtakDetaljerService(FakeVedtakRepo())
             val systembruker = Systembruker(
                 roller = Systembrukerroller(listOf(Systembrukerrolle.LES_VEDTAK)),
                 klientnavn = "klientnavn",
@@ -470,7 +469,7 @@ class HentVedtakDetaljerRouteTest {
         with(TestApplicationContext()) {
             val tac = this
 
-            val vedtakService = mockk<HentVedtakDetaljerService>(relaxed = true)
+            val vedtakService = HentVedtakDetaljerService(FakeVedtakRepo())
             val systembruker = Systembruker(
                 roller = Systembrukerroller(listOf(Systembrukerrolle.LES_VEDTAK)),
                 klientnavn = "klientnavn",
@@ -524,7 +523,7 @@ class HentVedtakDetaljerRouteTest {
         with(TestApplicationContext()) {
             val tac = this
 
-            val vedtakService = mockk<HentVedtakDetaljerService>(relaxed = true)
+            val vedtakService = HentVedtakDetaljerService(FakeVedtakRepo())
             val systembruker = Systembruker(
                 roller = Systembrukerroller(listOf(Systembrukerrolle.LES_VEDTAK)),
                 klientnavn = "klientnavn",

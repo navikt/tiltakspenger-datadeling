@@ -1,26 +1,23 @@
 package no.nav.tiltakspenger.datadeling.vedtak.infra.routes
 
 import io.ktor.server.testing.testApplication
-import io.mockk.coEvery
-import io.mockk.mockk
 import no.nav.tiltakspenger.datadeling.Kilde
 import no.nav.tiltakspenger.datadeling.Systembruker
 import no.nav.tiltakspenger.datadeling.Systembrukerrolle
 import no.nav.tiltakspenger.datadeling.Systembrukerroller
-import no.nav.tiltakspenger.datadeling.arena.ArenaClient
 import no.nav.tiltakspenger.datadeling.arena.ArenaVedtak
 import no.nav.tiltakspenger.datadeling.arena.Rettighet
+import no.nav.tiltakspenger.datadeling.fakes.ArenaFakeClient
 import no.nav.tiltakspenger.datadeling.testdata.SakMother
 import no.nav.tiltakspenger.datadeling.testdata.VedtakMother
 import no.nav.tiltakspenger.datadeling.testutils.TestApplicationContext
 import no.nav.tiltakspenger.datadeling.testutils.configureTestApplication
 import no.nav.tiltakspenger.datadeling.testutils.leggTilSystembruker
-import no.nav.tiltakspenger.datadeling.testutils.suksessRespons
-import no.nav.tiltakspenger.datadeling.testutils.uventetStatusFeil
 import no.nav.tiltakspenger.datadeling.testutils.withMigratedDb
 import no.nav.tiltakspenger.datadeling.vedtak.HentSakService
 import no.nav.tiltakspenger.datadeling.vedtak.TiltakspengerVedtak
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
+import no.nav.tiltakspenger.libs.common.random
 import no.nav.tiltakspenger.libs.dato.januar
 import no.nav.tiltakspenger.libs.dato.mars
 import no.nav.tiltakspenger.libs.httpklient.infra.kall.HttpMethod
@@ -45,17 +42,11 @@ class HentSakRouteTest {
             withMigratedDb { testDataHelper ->
                 val tac = this
                 val sakRepo = testDataHelper.sakRepo
-                val fnr = Fnr.fromString("12845678910")
                 val sak = SakMother.sak(
-                    id = "sak_01ARZ3NDEKTSV4RRFFQ69G5FAV",
-                    saksnummer = "202401011001",
-                    fnr = fnr,
                     opprettet = LocalDateTime.parse("2024-01-15T10:30:00"),
                 )
                 sakRepo.lagre(sak)
-                val arenaClient = mockk<ArenaClient>()
-                coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(emptyList())
-                val hentSakService = HentSakService(testDataHelper.hentSakRepo, arenaClient, testClock)
+                val hentSakService = HentSakService(testDataHelper.hentSakRepo, ArenaFakeClient(), testClock)
                 val token = getGyldigToken()
                 testApplication {
                     configureTestApplication(
@@ -72,7 +63,7 @@ class HentSakRouteTest {
                         body =
                         """
                             {
-                                "ident": "12845678910"
+                                "ident": "${sak.fnr.verdi}"
                             }
                         """.trimIndent(),
                     )
@@ -88,38 +79,29 @@ class HentSakRouteTest {
                 val tac = this
                 val sakRepo = testDataHelper.sakRepo
                 val vedtakRepo = testDataHelper.vedtakRepo
-                val fnr = Fnr.fromString("12845678910")
                 val sak = SakMother.sak(
-                    id = "sak_01ARZ3NDEKTSV4RRFFQ69G5FAV",
-                    saksnummer = "202401011001",
-                    fnr = fnr,
                     opprettet = LocalDateTime.parse("2024-01-15T10:30:00"),
                 )
                 sakRepo.lagre(sak)
                 // Førstegangs søknadsbehandling iverksatt 2024-02-01.
-                vedtakRepo.lagre(
-                    VedtakMother.tiltakspengerVedtak(
-                        vedtakId = "soknadsvedtak",
-                        sakId = sak.id,
-                        rettighet = TiltakspengerVedtak.Rettighet.TILTAKSPENGER,
-                        virkningsperiode = 1.januar(2024) til 1.mars(2024),
-                        opprettetTidspunkt = LocalDateTime.parse("2024-02-01T12:00:00"),
-                    ),
+                val søknadsvedtak = VedtakMother.tiltakspengerVedtak(
+                    sakId = sak.id,
+                    rettighet = TiltakspengerVedtak.Rettighet.TILTAKSPENGER,
+                    virkningsperiode = 1.januar(2024) til 1.mars(2024),
+                    opprettetTidspunkt = LocalDateTime.parse("2024-02-01T12:00:00"),
                 )
+                vedtakRepo.lagre(søknadsvedtak)
                 // Senere omgjøring skal IKKE overstyre iverksatt søknadsbehandlingstidspunkt.
                 vedtakRepo.lagre(
                     VedtakMother.tiltakspengerVedtak(
-                        vedtakId = "omgjoring",
                         sakId = sak.id,
                         rettighet = TiltakspengerVedtak.Rettighet.TILTAKSPENGER,
                         virkningsperiode = 1.januar(2024) til 1.mars(2024),
                         opprettetTidspunkt = LocalDateTime.parse("2024-03-01T12:00:00"),
-                        omgjørRammevedtakId = "soknadsvedtak",
+                        omgjørRammevedtakId = søknadsvedtak.vedtakId,
                     ),
                 )
-                val arenaClient = mockk<ArenaClient>()
-                coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(emptyList())
-                val hentSakService = HentSakService(testDataHelper.hentSakRepo, arenaClient, testClock)
+                val hentSakService = HentSakService(testDataHelper.hentSakRepo, ArenaFakeClient(), testClock)
                 val token = getGyldigToken()
                 testApplication {
                     configureTestApplication(
@@ -135,8 +117,8 @@ class HentSakRouteTest {
                             body = ForventetBody.Json(
                                 """
                                     {
-                                        "sakId": "sak_01ARZ3NDEKTSV4RRFFQ69G5FAV",
-                                        "saksnummer": "202401011001",
+                                        "sakId": "${sak.id}",
+                                        "saksnummer": "${sak.saksnummer.verdi}",
                                         "kilde": "TPSAK",
                                         "status": "Løpende",
                                         "opprettetDato": "2024-01-15T10:30:00",
@@ -149,7 +131,7 @@ class HentSakRouteTest {
                         body =
                         """
                             {
-                                "ident": "12845678910"
+                                "ident": "${sak.fnr.verdi}"
                             }
                         """.trimIndent(),
                     )
@@ -204,26 +186,19 @@ class HentSakRouteTest {
                 val tac = this
                 val sakRepo = testDataHelper.sakRepo
                 val vedtakRepo = testDataHelper.vedtakRepo
-                val fnr = Fnr.fromString("12845678910")
                 val sak = SakMother.sak(
-                    id = "sak_01ARZ3NDEKTSV4RRFFQ69G5FAV",
-                    saksnummer = "202401011001",
-                    fnr = fnr,
                     opprettet = LocalDateTime.parse("2024-01-15T10:30:00"),
                 )
                 sakRepo.lagre(sak)
                 vedtakRepo.lagre(
                     VedtakMother.tiltakspengerVedtak(
-                        vedtakId = "vedtak",
                         sakId = sak.id,
                         rettighet = rettighet,
                         virkningsperiode = 1.januar(2024) til 1.mars(2024),
                         opprettetTidspunkt = LocalDateTime.parse("2024-02-01T12:00:00"),
                     ),
                 )
-                val arenaClient = mockk<ArenaClient>()
-                coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(emptyList())
-                val hentSakService = HentSakService(testDataHelper.hentSakRepo, arenaClient, testClock)
+                val hentSakService = HentSakService(testDataHelper.hentSakRepo, ArenaFakeClient(), testClock)
                 val token = getGyldigToken()
                 testApplication {
                     configureTestApplication(
@@ -239,8 +214,8 @@ class HentSakRouteTest {
                             body = ForventetBody.Json(
                                 """
                                     {
-                                        "sakId": "sak_01ARZ3NDEKTSV4RRFFQ69G5FAV",
-                                        "saksnummer": "202401011001",
+                                        "sakId": "${sak.id}",
+                                        "saksnummer": "${sak.saksnummer.verdi}",
                                         "kilde": "TPSAK",
                                         "status": "$forventetStatus",
                                         "opprettetDato": "2024-01-15T10:30:00",
@@ -253,7 +228,7 @@ class HentSakRouteTest {
                         body =
                         """
                             {
-                                "ident": "12845678910"
+                                "ident": "${sak.fnr.verdi}"
                             }
                         """.trimIndent(),
                     )
@@ -268,33 +243,26 @@ class HentSakRouteTest {
             withMigratedDb { testDataHelper ->
                 val tac = this
                 val sakRepo = testDataHelper.sakRepo
-                val fnr = Fnr.fromString("12845678910")
-                sakRepo.lagre(
-                    SakMother.sak(
-                        id = "sak_01ARZ3NDEKTSV4RRFFQ69G5FAV",
-                        saksnummer = "202401011001",
-                        fnr = fnr,
-                    ),
-                )
+                val sak = SakMother.sak()
+                sakRepo.lagre(sak)
                 val arenaVedtak = ArenaVedtak(
                     periode = Periode(LocalDate.of(2024, 1, 1), LocalDate.of(2024, 3, 31)),
                     rettighet = Rettighet.TILTAKSPENGER,
                     vedtakId = "arenaVedtakId",
                     kilde = Kilde.ARENA,
-                    fnr = fnr,
+                    fnr = sak.fnr,
                     antallBarn = 0,
                     dagsatsTiltakspenger = 285,
                     dagsatsBarnetillegg = null,
                     beslutningsdato = LocalDate.of(2024, 1, 5),
                     sak = ArenaVedtak.Sak(
-                        sakId = "sak_01ARZ3NDEKTSV4RRFFQ69G5FAV",
-                        saksnummer = "202401011001",
+                        sakId = sak.id.toString(),
+                        saksnummer = sak.saksnummer.verdi,
                         opprettetDato = LocalDate.of(2024, 1, 1),
                         status = "Aktiv",
                     ),
                 )
-                val arenaClient = mockk<ArenaClient>()
-                coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(listOf(arenaVedtak))
+                val arenaClient = ArenaFakeClient(vedtak = listOf(arenaVedtak))
                 val hentSakService = HentSakService(testDataHelper.hentSakRepo, arenaClient, testClock)
                 val token = getGyldigToken()
                 testApplication {
@@ -311,8 +279,8 @@ class HentSakRouteTest {
                             body = ForventetBody.Json(
                                 """
                                     {
-                                        "sakId": "sak_01ARZ3NDEKTSV4RRFFQ69G5FAV",
-                                        "saksnummer": "202401011001",
+                                        "sakId": "${sak.id}",
+                                        "saksnummer": "${sak.saksnummer.verdi}",
                                         "kilde": "ARENA",
                                         "status": "Aktiv",
                                         "opprettetDato": "2024-01-01T09:00:00",
@@ -325,7 +293,7 @@ class HentSakRouteTest {
                         body =
                         """
                             {
-                                "ident": "12845678910"
+                                "ident": "${sak.fnr.verdi}"
                             }
                         """.trimIndent(),
                     )
@@ -339,9 +307,7 @@ class HentSakRouteTest {
         with(TestApplicationContext()) {
             withMigratedDb { testDataHelper ->
                 val tac = this
-                val arenaClient = mockk<ArenaClient>()
-                coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(emptyList())
-                val hentSakService = HentSakService(testDataHelper.hentSakRepo, arenaClient, testClock)
+                val hentSakService = HentSakService(testDataHelper.hentSakRepo, ArenaFakeClient(), testClock)
                 val token = getGyldigToken()
                 testApplication {
                     configureTestApplication(
@@ -358,7 +324,7 @@ class HentSakRouteTest {
                         body =
                         """
                             {
-                                "ident": "12845678910"
+                                "ident": "${Fnr.random().verdi}"
                             }
                         """.trimIndent(),
                     )
@@ -372,9 +338,7 @@ class HentSakRouteTest {
         with(TestApplicationContext()) {
             withMigratedDb { testDataHelper ->
                 val tac = this
-                val arenaClient = mockk<ArenaClient>()
-                coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(emptyList())
-                val hentSakService = HentSakService(testDataHelper.hentSakRepo, arenaClient, testClock)
+                val hentSakService = HentSakService(testDataHelper.hentSakRepo, ArenaFakeClient(), testClock)
                 val token = getGyldigToken()
                 testApplication {
                     configureTestApplication(
@@ -405,9 +369,7 @@ class HentSakRouteTest {
         with(TestApplicationContext()) {
             withMigratedDb { testDataHelper ->
                 val tac = this
-                val arenaClient = mockk<ArenaClient>()
-                coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(emptyList())
-                val hentSakService = HentSakService(testDataHelper.hentSakRepo, arenaClient, testClock)
+                val hentSakService = HentSakService(testDataHelper.hentSakRepo, ArenaFakeClient(), testClock)
                 val token = getTokenMedFeilRolle()
                 testApplication {
                     configureTestApplication(
@@ -424,7 +386,7 @@ class HentSakRouteTest {
                         body =
                         """
                             {
-                                "ident": "12845678910"
+                                "ident": "${Fnr.random().verdi}"
                             }
                         """.trimIndent(),
                     )
@@ -438,9 +400,7 @@ class HentSakRouteTest {
         with(TestApplicationContext()) {
             withMigratedDb { testDataHelper ->
                 val tac = this
-                val arenaClient = mockk<ArenaClient>()
-                coEvery { arenaClient.hentVedtak(any(), any()) } returns uventetStatusFeil()
-                val hentSakService = HentSakService(testDataHelper.hentSakRepo, arenaClient, testClock)
+                val hentSakService = HentSakService(testDataHelper.hentSakRepo, ArenaFakeClient(feiler = true), testClock)
                 val token = getGyldigToken()
                 testApplication {
                     configureTestApplication(
@@ -464,7 +424,7 @@ class HentSakRouteTest {
                         body =
                         """
                             {
-                                "ident": "12845678910"
+                                "ident": "${Fnr.random().verdi}"
                             }
                         """.trimIndent(),
                     )

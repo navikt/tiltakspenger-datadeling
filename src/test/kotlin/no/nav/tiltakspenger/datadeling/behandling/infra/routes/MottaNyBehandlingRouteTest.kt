@@ -1,23 +1,21 @@
 package no.nav.tiltakspenger.datadeling.behandling.infra.routes
 
-import arrow.core.left
-import arrow.core.right
 import io.kotest.matchers.shouldBe
 import io.ktor.server.auth.authenticate
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
-import io.mockk.every
-import io.mockk.mockk
-import io.mockk.slot
-import io.mockk.verify
 import no.nav.tiltakspenger.datadeling.Systembrukerrolle
-import no.nav.tiltakspenger.datadeling.behandling.KanIkkeMottaBehandling
+import no.nav.tiltakspenger.datadeling.behandling.BehandlingRepo
 import no.nav.tiltakspenger.datadeling.behandling.MottaNyBehandlingService
 import no.nav.tiltakspenger.datadeling.behandling.MottattTiltakspengerBehandling
 import no.nav.tiltakspenger.datadeling.behandling.TiltakspengerBehandling
+import no.nav.tiltakspenger.datadeling.fakes.FakeBehandlingRepo
+import no.nav.tiltakspenger.datadeling.fakes.FakeSakRepo
+import no.nav.tiltakspenger.datadeling.fakes.FakeVedtakRepo
 import no.nav.tiltakspenger.datadeling.infra.jacksonSerialization
 import no.nav.tiltakspenger.datadeling.infra.setupAuthentication
+import no.nav.tiltakspenger.datadeling.testdata.SakMother
 import no.nav.tiltakspenger.datadeling.testutils.TestApplicationContext
 import no.nav.tiltakspenger.datadeling.testutils.leggTilSystembruker
 import no.nav.tiltakspenger.libs.common.SakId
@@ -43,6 +41,39 @@ import java.time.LocalDateTime
 class MottaNyBehandlingRouteTest {
 
     private val sakId = "sak_01ARZ3NDEKTSV4RRFFQ69G5FAV"
+    private val sak = SakMother.sak(id = sakId)
+
+    private fun lagService(
+        lagreSak: Boolean = true,
+        feilVedLagring: Boolean = false,
+    ): Pair<MottaNyBehandlingService, MutableList<MottattTiltakspengerBehandling>> {
+        val lagrede = mutableListOf<MottattTiltakspengerBehandling>()
+        val fakeBehandlingRepo = FakeBehandlingRepo()
+        val sakRepo = FakeSakRepo(vedtakRepo = FakeVedtakRepo(), behandlingRepo = fakeBehandlingRepo).apply {
+            if (lagreSak) lagre(sak)
+        }
+        val behandlingRepo = object : BehandlingRepo by fakeBehandlingRepo {
+            override fun lagre(behandling: TiltakspengerBehandling) {
+                if (feilVedLagring) throw RuntimeException("databasen er nede")
+                lagrede.add(
+                    MottattTiltakspengerBehandling(
+                        behandlingId = behandling.behandlingId,
+                        sakId = behandling.sakId,
+                        periode = behandling.periode,
+                        behandlingStatus = behandling.behandlingStatus,
+                        saksbehandler = behandling.saksbehandler,
+                        beslutter = behandling.beslutter,
+                        iverksattTidspunkt = behandling.iverksattTidspunkt,
+                        opprettetTidspunktSaksbehandlingApi = behandling.opprettetTidspunktSaksbehandlingApi,
+                        mottattTidspunktDatadeling = behandling.mottattTidspunktDatadeling,
+                        behandlingstype = behandling.behandlingstype,
+                        sistEndret = behandling.sistEndret,
+                    ),
+                )
+            }
+        }
+        return MottaNyBehandlingService(mottaNyBehandlingRepo = behandlingRepo, sakRepo = sakRepo) to lagrede
+    }
 
     private fun body(
         behandlingStatus: String = "KLAR_TIL_BEHANDLING",
@@ -69,9 +100,7 @@ class MottaNyBehandlingRouteTest {
     fun `motta behandling - gyldig request - lagrer og svarer 200`() {
         with(TestApplicationContext()) {
             val tac = this
-            val service = mockk<MottaNyBehandlingService>()
-            val mottatt = slot<MottattTiltakspengerBehandling>()
-            every { service.motta(capture(mottatt)) } returns Unit.right()
+            val (service, lagrede) = lagService()
 
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
@@ -80,7 +109,7 @@ class MottaNyBehandlingRouteTest {
                 postBehandling(token, body(), ForventetRespons(200, ForventetBody.Tom))
             }
 
-            mottatt.captured shouldBe MottattTiltakspengerBehandling(
+            lagrede.single() shouldBe MottattTiltakspengerBehandling(
                 behandlingId = "behandlingId",
                 sakId = SakId.fromString(sakId),
                 periode = Periode(LocalDate.of(2024, 1, 1), LocalDate.of(2024, 12, 31)),
@@ -100,9 +129,7 @@ class MottaNyBehandlingRouteTest {
     fun `motta behandling - uten fraOgMed og tilOgMed - lagres uten periode`() {
         with(TestApplicationContext()) {
             val tac = this
-            val service = mockk<MottaNyBehandlingService>()
-            val mottatt = slot<MottattTiltakspengerBehandling>()
-            every { service.motta(capture(mottatt)) } returns Unit.right()
+            val (service, lagrede) = lagService()
 
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
@@ -115,7 +142,7 @@ class MottaNyBehandlingRouteTest {
                 )
             }
 
-            mottatt.captured.periode shouldBe null
+            lagrede.single().periode shouldBe null
         }
     }
 
@@ -135,9 +162,7 @@ class MottaNyBehandlingRouteTest {
     fun `motta behandling - hver behandlingStatus mapper til riktig domeneverdi`(fraJson: String, domene: String) {
         with(TestApplicationContext()) {
             val tac = this
-            val service = mockk<MottaNyBehandlingService>()
-            val mottatt = slot<MottattTiltakspengerBehandling>()
-            every { service.motta(capture(mottatt)) } returns Unit.right()
+            val (service, lagrede) = lagService()
 
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
@@ -150,7 +175,7 @@ class MottaNyBehandlingRouteTest {
                 )
             }
 
-            mottatt.captured.behandlingStatus shouldBe TiltakspengerBehandling.Behandlingsstatus.valueOf(domene)
+            lagrede.single().behandlingStatus shouldBe TiltakspengerBehandling.Behandlingsstatus.valueOf(domene)
         }
     }
 
@@ -163,9 +188,7 @@ class MottaNyBehandlingRouteTest {
     fun `motta behandling - hver behandlingstype mapper til riktig domeneverdi`(fraJson: String, domene: String) {
         with(TestApplicationContext()) {
             val tac = this
-            val service = mockk<MottaNyBehandlingService>()
-            val mottatt = slot<MottattTiltakspengerBehandling>()
-            every { service.motta(capture(mottatt)) } returns Unit.right()
+            val (service, lagrede) = lagService()
 
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
@@ -178,7 +201,7 @@ class MottaNyBehandlingRouteTest {
                 )
             }
 
-            mottatt.captured.behandlingstype shouldBe TiltakspengerBehandling.Behandlingstype.valueOf(domene)
+            lagrede.single().behandlingstype shouldBe TiltakspengerBehandling.Behandlingstype.valueOf(domene)
         }
     }
 
@@ -186,7 +209,7 @@ class MottaNyBehandlingRouteTest {
     fun `motta behandling - mangler rolle - svarer 403 og lagrer ingenting`() {
         with(TestApplicationContext()) {
             val tac = this
-            val service = mockk<MottaNyBehandlingService>()
+            val (service, lagrede) = lagService()
             val token = leggTilSystembruker(Systembrukerrolle.LES_BEHANDLING)
 
             testApplication {
@@ -209,7 +232,7 @@ class MottaNyBehandlingRouteTest {
                 )
             }
 
-            verify(exactly = 0) { service.motta(any()) }
+            lagrede shouldBe emptyList()
         }
     }
 
@@ -217,8 +240,7 @@ class MottaNyBehandlingRouteTest {
     fun `motta behandling - sak finnes ikke - svarer 400 sak_ikke_funnet`() {
         with(TestApplicationContext()) {
             val tac = this
-            val service = mockk<MottaNyBehandlingService>()
-            every { service.motta(any()) } returns KanIkkeMottaBehandling.SakIkkeFunnet(SakId.fromString(sakId)).left()
+            val (service, _) = lagService(lagreSak = false)
 
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
@@ -248,8 +270,7 @@ class MottaNyBehandlingRouteTest {
     fun `motta behandling - persisteringsfeil - svarer 500 ukjent_feil`() {
         with(TestApplicationContext()) {
             val tac = this
-            val service = mockk<MottaNyBehandlingService>()
-            every { service.motta(any()) } returns KanIkkeMottaBehandling.Persisteringsfeil.left()
+            val (service, _) = lagService(feilVedLagring = true)
 
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
@@ -279,7 +300,7 @@ class MottaNyBehandlingRouteTest {
     fun `motta behandling - misformet json - svarer 400`() {
         with(TestApplicationContext()) {
             val tac = this
-            val service = mockk<MottaNyBehandlingService>()
+            val (service, lagrede) = lagService()
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
             testApplication {
@@ -287,7 +308,7 @@ class MottaNyBehandlingRouteTest {
                 postBehandling(token, """{"behandlingId":"bare-tull"}""", ForventetRespons(400))
             }
 
-            verify(exactly = 0) { service.motta(any()) }
+            lagrede shouldBe emptyList()
         }
     }
 

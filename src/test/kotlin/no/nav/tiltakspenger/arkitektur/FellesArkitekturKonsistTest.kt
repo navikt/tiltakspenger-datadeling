@@ -21,7 +21,10 @@ import no.nav.tiltakspenger.libs.konsist.IngenLocalDateTimeNow
 import no.nav.tiltakspenger.libs.konsist.IngenLokaleJacksonMappere
 import no.nav.tiltakspenger.libs.konsist.IngenMuterbareTestfelter
 import no.nav.tiltakspenger.libs.konsist.IngenNowUtenClock
+import no.nav.tiltakspenger.libs.konsist.IsolertDatabasetestKonvensjon
+import no.nav.tiltakspenger.libs.konsist.JsonbSkriving
 import no.nav.tiltakspenger.libs.konsist.LoggmaskertDeklarererToString
+import no.nav.tiltakspenger.libs.konsist.Testparallellitet
 import no.nav.tiltakspenger.libs.konsist.TilstandsfulleTyperBareIKlasser
 import no.nav.tiltakspenger.libs.konsist.WireMockKunForWireFormat
 import org.junit.jupiter.api.Test
@@ -217,6 +220,39 @@ class FellesArkitekturKonsistTest {
     @Test
     fun `ingen backticks rundt navn uten mellomrom`() {
         IngenBackticksUtenMellomrom.assert(Konsist.scopeFromProject())
+    }
+
+    @Test
+    fun `jsonb-parametre skrives som bar cast`() {
+        JsonbSkriving.assertBarCast(Konsist.scopeFromProduction())
+    }
+
+    @Test
+    fun `ingen PGobject i produksjonskode`() {
+        JsonbSkriving.assertIngenPGobject(Konsist.scopeFromProduction())
+    }
+
+    @Test
+    fun `jsonb-skanningen treffer databaselaget`() {
+        JsonbSkriving.assertFinnerJsonbParametre(Konsist.scopeFromProduction(), minstAntallFiler = 3)
+    }
+
+    @Test
+    fun `testparallellitet er likt konfigurert i build-fila og junit-platform-properties`() {
+        Testparallellitet.assert(
+            rot = repoRot(),
+            ekstraInnstillinger = mapOf("junit.jupiter.testinstance.lifecycle.default" to "per_class"),
+        )
+    }
+
+    @Test
+    fun `isolerte databasetester er annotert med IsolatedDatabaseTest`() {
+        IsolertDatabasetestKonvensjon.assertRunIsolatedHarAnnotasjon(Konsist.scopeFromTest())
+    }
+
+    @Test
+    fun `isolerte databasetester begrunner isolasjonen`() {
+        IsolertDatabasetestKonvensjon.assertRunIsolatedHarBegrunnelse(Konsist.scopeFromTest())
     }
 
     /** Enmodul-repo: testens arbeidskatalog er repo-rota. */

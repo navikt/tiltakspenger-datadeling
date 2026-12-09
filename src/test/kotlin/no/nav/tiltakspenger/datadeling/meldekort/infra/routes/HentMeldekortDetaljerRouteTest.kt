@@ -20,8 +20,8 @@ import no.nav.tiltakspenger.datadeling.testutils.configureTestApplication
 import no.nav.tiltakspenger.datadeling.testutils.leggTilSystembruker
 import no.nav.tiltakspenger.datadeling.testutils.shouldBeCloseTo
 import no.nav.tiltakspenger.datadeling.testutils.withMigratedDb
-import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
+import no.nav.tiltakspenger.libs.common.random
 import no.nav.tiltakspenger.libs.httpklient.infra.kall.HttpMethod
 import no.nav.tiltakspenger.libs.json.objectMapper
 import no.nav.tiltakspenger.libs.ktor.test.common.ForventetBody
@@ -32,13 +32,6 @@ import tools.jackson.module.kotlin.readValue
 import java.time.LocalDate
 
 class HentMeldekortDetaljerRouteTest {
-    val sakId = SakId.random()
-    val fnr = Fnr.fromString("12845678910")
-    val sak = SakMother.sak(
-        id = sakId.toString(),
-        fnr = fnr,
-    )
-
     @Test
     fun `hent meldekort - har godkjent meldekort, ingen klar til utfylling - returnerer riktig respons`() {
         with(TestApplicationContext()) {
@@ -47,9 +40,10 @@ class HentMeldekortDetaljerRouteTest {
                 val sakRepo = testDataHelper.sakRepo
                 val godkjentMeldekortRepo = testDataHelper.godkjentMeldekortRepo
                 val meldeperiodeRepo = testDataHelper.meldeperiodeRepo
+                val sak = SakMother.sak()
                 sakRepo.lagre(sak)
                 val meldeperiode = MeldeperiodeMother.meldeperiode(
-                    sakId = sakId,
+                    sakId = sak.id,
                     periode = MeldeperiodeMother.periode(
                         fraSisteMandagFor = LocalDate.now(clock).minusDays(14),
                         tilSisteSondagEtter = null,
@@ -76,7 +70,7 @@ class HentMeldekortDetaljerRouteTest {
                         body =
                         """
                         {
-                            "ident": "12845678910",
+                            "ident": "${sak.fnr.verdi}",
                             "fom": "2023-01-01",
                             "tom": null
                         }
@@ -101,9 +95,10 @@ class HentMeldekortDetaljerRouteTest {
                 val tac = this
                 val sakRepo = testDataHelper.sakRepo
                 val meldeperiodeRepo = testDataHelper.meldeperiodeRepo
+                val sak = SakMother.sak()
                 sakRepo.lagre(sak)
                 val meldeperiode = MeldeperiodeMother.meldeperiode(
-                    sakId = sakId,
+                    sakId = sak.id,
                     periode = MeldeperiodeMother.periode(
                         fraSisteMandagFor = LocalDate.now(clock).minusDays(14),
                         tilSisteSondagEtter = null,
@@ -130,7 +125,7 @@ class HentMeldekortDetaljerRouteTest {
                         body =
                         """
                         {
-                            "ident": "12845678910",
+                            "ident": "${sak.fnr.verdi}",
                             "fom": "2023-01-01",
                             "tom": null
                         }
@@ -160,9 +155,10 @@ class HentMeldekortDetaljerRouteTest {
                 val sakRepo = testDataHelper.sakRepo
                 val godkjentMeldekortRepo = testDataHelper.godkjentMeldekortRepo
                 val meldeperiodeRepo = testDataHelper.meldeperiodeRepo
+                val sak = SakMother.sak()
                 sakRepo.lagre(sak)
                 val meldeperiode1 = MeldeperiodeMother.meldeperiode(
-                    sakId = sakId,
+                    sakId = sak.id,
                     periode = MeldeperiodeMother.periode(
                         fraSisteMandagFor = LocalDate.now(clock).minusDays(28),
                         tilSisteSondagEtter = null,
@@ -172,7 +168,7 @@ class HentMeldekortDetaljerRouteTest {
                 val godkjentMeldekort = MeldekortMother.godkjentMeldekort(meldeperiode1)
                 godkjentMeldekortRepo.lagre(godkjentMeldekort)
                 val meldeperiode2 = MeldeperiodeMother.meldeperiode(
-                    sakId = sakId,
+                    sakId = sak.id,
                     periode = MeldeperiodeMother.periode(
                         fraSisteMandagFor = LocalDate.now(clock).minusDays(14),
                         tilSisteSondagEtter = null,
@@ -180,7 +176,7 @@ class HentMeldekortDetaljerRouteTest {
                 )
                 meldeperiodeRepo.lagre(listOf(meldeperiode2))
                 val meldeperiode3 = MeldeperiodeMother.meldeperiode(
-                    sakId = sakId,
+                    sakId = sak.id,
                     periode = MeldeperiodeMother.periode(
                         fraSisteMandagFor = LocalDate.now(clock),
                         tilSisteSondagEtter = null,
@@ -205,7 +201,7 @@ class HentMeldekortDetaljerRouteTest {
                         body =
                         """
                         {
-                            "ident": "12845678910",
+                            "ident": "${sak.fnr.verdi}",
                             "fom": "2023-01-01",
                             "tom": null
                         }
@@ -234,6 +230,7 @@ class HentMeldekortDetaljerRouteTest {
         with(TestApplicationContext()) {
             withMigratedDb { testDataHelper ->
                 val tac = this
+                val fnr = Fnr.random()
                 val meldeperiodeRepo = testDataHelper.meldeperiodeRepo
                 val hentMeldekortService = HentMeldekortService(meldeperiodeRepo, clock)
                 val token = getGyldigToken()
@@ -261,7 +258,7 @@ class HentMeldekortDetaljerRouteTest {
                         body =
                         """
                         {
-                            "ident": "12845678910",
+                            "ident": "${fnr.verdi}",
                             "fom": "2023-01-01",
                             "tom": "2024-12-31"
                         }

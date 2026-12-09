@@ -1,18 +1,16 @@
 package no.nav.tiltakspenger.datadeling.vedtak
 
+import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
-import io.mockk.Runs
-import io.mockk.every
-import io.mockk.just
-import io.mockk.mockk
-import io.mockk.verify
-import io.mockk.verifySequence
+import no.nav.tiltakspenger.datadeling.fakes.FakeOboYtelserProducer
+import no.nav.tiltakspenger.datadeling.fakes.FakeVedtakRepo
 import no.nav.tiltakspenger.datadeling.testdata.SakMother
 import no.nav.tiltakspenger.datadeling.testdata.VedtakMother
 import no.nav.tiltakspenger.libs.common.fixedClock
 import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import org.junit.jupiter.api.Test
+import java.time.LocalDateTime
 
 /**
  * Jobben som deler rammevedtak med OBO (veilarbportefolje).
@@ -24,39 +22,55 @@ class SendTilOboServiceTest {
 
     @Test
     fun `ingen vedtak a dele - sender ingenting`() {
-        val vedtakRepo = mockk<VedtakRepo>()
-        every { vedtakRepo.hentRammevedtakSomSkalDelesMedObo(any()) } returns emptyList()
-        val producer = mockk<OboYtelserProducer>()
+        val markerte = mutableListOf<Pair<String, LocalDateTime>>()
+        val vedtakRepo = object : VedtakRepo by FakeVedtakRepo() {
+            override fun hentRammevedtakSomSkalDelesMedObo(limit: Int): List<TiltakspengeVedtakMedSak> = emptyList()
+            override fun markerSendtTilObo(vedtakId: String, tidspunkt: LocalDateTime) {
+                markerte.add(vedtakId to tidspunkt)
+            }
+        }
+        val producer = FakeOboYtelserProducer()
 
         SendTilOboService(vedtakRepo, producer, fixedClock).send()
 
-        verify(exactly = 0) { producer.sendTilObo(any(), any()) }
-        verify(exactly = 0) { vedtakRepo.markerSendtTilObo(any(), any()) }
+        producer.alle() shouldBe emptyList()
+        markerte shouldBe emptyList()
     }
 
     @Test
     fun `har vedtak a dele - sender hvert vedtak og markerer det som delt`() {
         val førsteVedtak = VedtakMother.tiltakspengerVedtak(vedtakId = "vedtak-1", fnr = sak.fnr)
         val andreVedtak = VedtakMother.tiltakspengerVedtak(vedtakId = "vedtak-2", fnr = sak.fnr)
-        val vedtakRepo = mockk<VedtakRepo>()
-        every { vedtakRepo.hentRammevedtakSomSkalDelesMedObo(any()) } returns listOf(
-            TiltakspengeVedtakMedSak(sak = sak, vedtak = førsteVedtak),
-            TiltakspengeVedtakMedSak(sak = sak, vedtak = andreVedtak),
-        )
-        every { vedtakRepo.markerSendtTilObo(any(), any()) } just Runs
-        val producer = mockk<OboYtelserProducer>()
-        every { producer.sendTilObo(any(), any()) } just Runs
+        val hendelser = mutableListOf<String>()
+        val vedtakRepo = object : VedtakRepo by FakeVedtakRepo() {
+            override fun hentRammevedtakSomSkalDelesMedObo(limit: Int): List<TiltakspengeVedtakMedSak> {
+                hendelser.add("hent")
+                return listOf(
+                    TiltakspengeVedtakMedSak(sak = sak, vedtak = førsteVedtak),
+                    TiltakspengeVedtakMedSak(sak = sak, vedtak = andreVedtak),
+                )
+            }
+
+            override fun markerSendtTilObo(vedtakId: String, tidspunkt: LocalDateTime) {
+                hendelser.add("marker:$vedtakId:$tidspunkt")
+            }
+        }
+        val producer = object : OboYtelserProducer {
+            override fun sendTilObo(fnr: Fnr, vedtakId: String) {
+                hendelser.add("send:${fnr.verdi}:$vedtakId")
+            }
+        }
 
         SendTilOboService(vedtakRepo, producer, fixedClock).send()
 
         // Markeringen skal skje etter utsendingen, slik at et vedtak heller sendes to ganger enn null.
-        verifySequence {
-            vedtakRepo.hentRammevedtakSomSkalDelesMedObo(any())
-            producer.sendTilObo(sak.fnr, "vedtak-1")
-            vedtakRepo.markerSendtTilObo("vedtak-1", nå(fixedClock))
-            producer.sendTilObo(sak.fnr, "vedtak-2")
-            vedtakRepo.markerSendtTilObo("vedtak-2", nå(fixedClock))
-        }
+        hendelser shouldBe listOf(
+            "hent",
+            "send:${sak.fnr.verdi}:vedtak-1",
+            "marker:vedtak-1:${nå(fixedClock)}",
+            "send:${sak.fnr.verdi}:vedtak-2",
+            "marker:vedtak-2:${nå(fixedClock)}",
+        )
     }
 
     @Test
@@ -68,15 +82,15 @@ class SendTilOboServiceTest {
         // Forutsetningen testen hviler på: vedtaket bærer et annet fnr enn saken.
         vedtakMedAnnetFnr.fnr shouldNotBe sak.fnr
 
-        val vedtakRepo = mockk<VedtakRepo>(relaxed = true)
-        every { vedtakRepo.hentRammevedtakSomSkalDelesMedObo(any()) } returns listOf(
-            TiltakspengeVedtakMedSak(sak = sak, vedtak = vedtakMedAnnetFnr),
-        )
-        val producer = mockk<OboYtelserProducer>(relaxed = true)
+        val vedtakRepo = object : VedtakRepo by FakeVedtakRepo() {
+            override fun hentRammevedtakSomSkalDelesMedObo(limit: Int): List<TiltakspengeVedtakMedSak> = listOf(
+                TiltakspengeVedtakMedSak(sak = sak, vedtak = vedtakMedAnnetFnr),
+            )
+        }
+        val producer = FakeOboYtelserProducer()
 
         SendTilOboService(vedtakRepo, producer, fixedClock).send()
 
-        verify(exactly = 1) { producer.sendTilObo(sak.fnr, "vedtak-1") }
-        verify(exactly = 0) { producer.sendTilObo(vedtakMedAnnetFnr.fnr, any()) }
+        producer.alle() shouldBe listOf(sak.fnr to "vedtak-1")
     }
 }

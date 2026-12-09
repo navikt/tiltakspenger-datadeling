@@ -5,13 +5,8 @@ import io.ktor.server.auth.authenticate
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
-import io.mockk.Runs
-import io.mockk.every
-import io.mockk.just
-import io.mockk.mockk
-import io.mockk.slot
-import io.mockk.verify
 import no.nav.tiltakspenger.datadeling.Systembrukerrolle
+import no.nav.tiltakspenger.datadeling.fakes.FakeMeldeperiodeRepo
 import no.nav.tiltakspenger.datadeling.infra.configureExceptions
 import no.nav.tiltakspenger.datadeling.infra.jacksonSerialization
 import no.nav.tiltakspenger.datadeling.infra.setupAuthentication
@@ -39,6 +34,16 @@ class MottaMeldeperioderRouteTest {
     private val sakId = "sak_01ARZ3NDEKTSV4RRFFQ69G5FAV"
     private val meldeperiodeId = "meldeperiode_01ARZ3NDEKTSV4RRFFQ69G5FAV"
 
+    private fun lagRepo(): Pair<MeldeperiodeRepo, MutableList<List<Meldeperiode>>> {
+        val lagrede = mutableListOf<List<Meldeperiode>>()
+        val repo = object : MeldeperiodeRepo by FakeMeldeperiodeRepo() {
+            override fun lagre(meldeperioder: List<Meldeperiode>) {
+                lagrede.add(meldeperioder)
+            }
+        }
+        return repo to lagrede
+    }
+
     private fun body(meldeperioder: String = enMeldeperiode) = """
         {
             "sakId": "$sakId",
@@ -64,9 +69,7 @@ class MottaMeldeperioderRouteTest {
     fun `motta meldeperioder - gyldig request - lagrer og svarer 200`() {
         with(TestApplicationContext()) {
             val tac = this
-            val repo = mockk<MeldeperiodeRepo>()
-            val lagret = slot<List<Meldeperiode>>()
-            every { repo.lagre(capture(lagret)) } just Runs
+            val (repo, lagrede) = lagRepo()
 
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
@@ -75,7 +78,7 @@ class MottaMeldeperioderRouteTest {
                 postMeldeperioder(token, body(), ForventetRespons(200, ForventetBody.Tom))
             }
 
-            lagret.captured shouldBe listOf(
+            lagrede.single() shouldBe listOf(
                 Meldeperiode(
                     id = MeldeperiodeId.fromString(meldeperiodeId),
                     kjedeId = "2024-01-01/2024-01-14",
@@ -97,7 +100,7 @@ class MottaMeldeperioderRouteTest {
     fun `motta meldeperioder - tom liste - svarer 200 uten a lagre`() {
         with(TestApplicationContext()) {
             val tac = this
-            val repo = mockk<MeldeperiodeRepo>()
+            val (repo, lagrede) = lagRepo()
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
             testApplication {
@@ -105,7 +108,7 @@ class MottaMeldeperioderRouteTest {
                 postMeldeperioder(token, body(meldeperioder = "[]"), ForventetRespons(200, ForventetBody.Tom))
             }
 
-            verify(exactly = 0) { repo.lagre(any()) }
+            lagrede shouldBe emptyList()
         }
     }
 
@@ -113,7 +116,7 @@ class MottaMeldeperioderRouteTest {
     fun `motta meldeperioder - mangler rolle - svarer 403 og lagrer ingenting`() {
         with(TestApplicationContext()) {
             val tac = this
-            val repo = mockk<MeldeperiodeRepo>()
+            val (repo, lagrede) = lagRepo()
             val token = leggTilSystembruker(Systembrukerrolle.LES_MELDEKORT)
 
             testApplication {
@@ -136,7 +139,7 @@ class MottaMeldeperioderRouteTest {
                 )
             }
 
-            verify(exactly = 0) { repo.lagre(any()) }
+            lagrede shouldBe emptyList()
         }
     }
 
@@ -144,8 +147,10 @@ class MottaMeldeperioderRouteTest {
     fun `motta meldeperioder - repo kaster - svarer 500 ukjent_feil`() {
         with(TestApplicationContext()) {
             val tac = this
-            val repo = mockk<MeldeperiodeRepo>()
-            every { repo.lagre(any()) } throws RuntimeException("databasen er nede")
+            val repo = object : MeldeperiodeRepo by FakeMeldeperiodeRepo() {
+                override fun lagre(meldeperioder: List<Meldeperiode>) =
+                    throw RuntimeException("databasen er nede")
+            }
 
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
@@ -175,7 +180,7 @@ class MottaMeldeperioderRouteTest {
     fun `motta meldeperioder - misformet json - svarer 400`() {
         with(TestApplicationContext()) {
             val tac = this
-            val repo = mockk<MeldeperiodeRepo>()
+            val (repo, lagrede) = lagRepo()
             val token = leggTilSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER)
 
             testApplication {
@@ -183,7 +188,7 @@ class MottaMeldeperioderRouteTest {
                 postMeldeperioder(token, """{"sakId":"bare-tull"}""", ForventetRespons(400))
             }
 
-            verify(exactly = 0) { repo.lagre(any()) }
+            lagrede shouldBe emptyList()
         }
     }
 

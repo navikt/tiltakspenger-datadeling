@@ -4,6 +4,7 @@ import io.kotest.matchers.shouldBe
 import kotliquery.queryOf
 import no.nav.tiltakspenger.datadeling.testdata.SakMother
 import no.nav.tiltakspenger.datadeling.testdata.VedtakMother
+import no.nav.tiltakspenger.datadeling.testutils.IsolatedDatabaseTest
 import no.nav.tiltakspenger.datadeling.testutils.withMigratedDb
 import no.nav.tiltakspenger.datadeling.vedtak.Barnetillegg
 import no.nav.tiltakspenger.datadeling.vedtak.BarnetilleggPeriode
@@ -14,6 +15,7 @@ import no.nav.tiltakspenger.libs.periode.Periode
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.util.UUID
 
 class VedtakRepoTest {
 
@@ -40,7 +42,7 @@ class VedtakRepoTest {
                         )
                         """.trimIndent(),
                         mapOf(
-                            "vedtak_id" to "gammelt-vedtak",
+                            "vedtak_id" to "gammelt-vedtak-${UUID.randomUUID()}",
                             "sak_id" to sak.id.toString(),
                             "fra_og_med" to fraOgMed,
                             "til_og_med" to tilOgMed,
@@ -88,9 +90,11 @@ class VedtakRepoTest {
         }
     }
 
+    // Aggregert spørring på tvers av saker
     @Test
+    @IsolatedDatabaseTest
     fun `markerSendtTilObo tar vedtaket ut av koen for deling`() {
-        withMigratedDb { testDataHelper ->
+        withMigratedDb(runIsolated = true) { testDataHelper ->
             val sakRepo = testDataHelper.sakRepo
             val vedtakRepo = testDataHelper.vedtakRepo
             val fnr = Fnr.random()
@@ -111,9 +115,11 @@ class VedtakRepoTest {
         }
     }
 
+    // Aggregert spørring på tvers av saker
     @Test
+    @IsolatedDatabaseTest
     fun `kan lagre og hente vedtak`() {
-        withMigratedDb { testDataHelper ->
+        withMigratedDb(runIsolated = true) { testDataHelper ->
             val sakRepo = testDataHelper.sakRepo
             val vedtakRepo = testDataHelper.vedtakRepo
             val fnr = Fnr.random()

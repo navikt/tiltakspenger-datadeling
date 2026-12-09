@@ -6,22 +6,19 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
-import io.mockk.coEvery
-import io.mockk.mockk
 import no.nav.tiltakspenger.datadeling.Kilde
 import no.nav.tiltakspenger.datadeling.Systembruker
 import no.nav.tiltakspenger.datadeling.Systembrukerrolle
 import no.nav.tiltakspenger.datadeling.Systembrukerroller
-import no.nav.tiltakspenger.datadeling.arena.ArenaClient
 import no.nav.tiltakspenger.datadeling.arena.ArenaVedtak
 import no.nav.tiltakspenger.datadeling.arena.Rettighet
+import no.nav.tiltakspenger.datadeling.fakes.ArenaFakeClient
+import no.nav.tiltakspenger.datadeling.fakes.FakeVedtakRepo
 import no.nav.tiltakspenger.datadeling.testdata.SakMother
 import no.nav.tiltakspenger.datadeling.testdata.VedtakMother
 import no.nav.tiltakspenger.datadeling.testutils.TestApplicationContext
 import no.nav.tiltakspenger.datadeling.testutils.configureTestApplication
 import no.nav.tiltakspenger.datadeling.testutils.leggTilSystembruker
-import no.nav.tiltakspenger.datadeling.testutils.suksessRespons
-import no.nav.tiltakspenger.datadeling.testutils.uventetStatusFeil
 import no.nav.tiltakspenger.datadeling.testutils.withMigratedDb
 import no.nav.tiltakspenger.datadeling.vedtak.Barnetillegg
 import no.nav.tiltakspenger.datadeling.vedtak.BarnetilleggPeriode
@@ -29,6 +26,7 @@ import no.nav.tiltakspenger.datadeling.vedtak.HentVedtakTidslinjeService
 import no.nav.tiltakspenger.datadeling.vedtak.TiltakspengerVedtak
 import no.nav.tiltakspenger.libs.common.fixedClock
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
+import no.nav.tiltakspenger.libs.common.random
 import no.nav.tiltakspenger.libs.dato.april
 import no.nav.tiltakspenger.libs.dato.august
 import no.nav.tiltakspenger.libs.dato.februar
@@ -57,7 +55,7 @@ class HentVedtakTidslinjeRouteTest {
                 val tac = this
                 val sakRepo = testDataHelper.sakRepo
                 val vedtakRepo = testDataHelper.vedtakRepo
-                val fnr = Fnr.fromString("12845678910")
+                val fnr = Fnr.random()
                 val sak = SakMother.sak(
                     fnr = fnr,
                     opprettet = LocalDateTime.parse("2020-01-01T00:00:00.000"),
@@ -138,9 +136,7 @@ class HentVedtakTidslinjeRouteTest {
                         status = "Aktiv",
                     ),
                 )
-                val arenaClient = mockk<ArenaClient>()
-                coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(listOf(arenaVedtak))
-                val vedtakService = HentVedtakTidslinjeService(vedtakRepo, arenaClient, fixedClock)
+                val vedtakService = HentVedtakTidslinjeService(vedtakRepo, ArenaFakeClient(vedtak = listOf(arenaVedtak)), fixedClock)
                 val token = getGyldigToken()
                 testApplication {
                     configureTestApplication(
@@ -409,8 +405,8 @@ class HentVedtakTidslinjeRouteTest {
                                         }
                                       ],
                                       "sak": {
-                                        "sakId": "sak_01ARZ3NDEKTSV4RRFFQ69G5FAV",
-                                        "saksnummer": "202401011001",
+                                        "sakId": "${sak.id}",
+                                        "saksnummer": "${sak.saksnummer.verdi}",
                                         "kilde": "TPSAK",
                                         "status": "Løpende",
                                         "opprettetDato": "2020-01-01T00:00:00"
@@ -423,7 +419,7 @@ class HentVedtakTidslinjeRouteTest {
                         body =
                         """
                         {
-                            "ident": "12845678910",
+                            "ident": "${fnr.verdi}",
                             "fom": "2023-01-01",
                             "tom": "2024-12-31"
                         }
@@ -440,7 +436,7 @@ class HentVedtakTidslinjeRouteTest {
             withMigratedDb { testDataHelper ->
                 val tac = this
                 val vedtakRepo = testDataHelper.vedtakRepo
-                val fnr = Fnr.fromString("12845678910")
+                val fnr = Fnr.random()
                 val arenaVedtak = ArenaVedtak(
                     periode = 1.januar(2023) til 31.januar(2023),
                     rettighet = Rettighet.TILTAKSPENGER,
@@ -458,9 +454,7 @@ class HentVedtakTidslinjeRouteTest {
                         status = "Aktiv",
                     ),
                 )
-                val arenaClient = mockk<ArenaClient>()
-                coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(listOf(arenaVedtak))
-                val vedtakService = HentVedtakTidslinjeService(vedtakRepo, arenaClient, fixedClock)
+                val vedtakService = HentVedtakTidslinjeService(vedtakRepo, ArenaFakeClient(vedtak = listOf(arenaVedtak)), fixedClock)
                 val token = getGyldigToken()
                 testApplication {
                     configureTestApplication(
@@ -520,7 +514,7 @@ class HentVedtakTidslinjeRouteTest {
                         body =
                         """
                             {
-                                "ident": "12845678910",
+                                "ident": "${fnr.verdi}",
                                 "fom": "2023-01-01",
                                 "tom": "2023-12-31"
                             }
@@ -538,7 +532,7 @@ class HentVedtakTidslinjeRouteTest {
                 val tac = this
                 val sakRepo = testDataHelper.sakRepo
                 val vedtakRepo = testDataHelper.vedtakRepo
-                val fnr = Fnr.fromString("12845678910")
+                val fnr = Fnr.random()
                 val sak = SakMother.sak(
                     fnr = fnr,
                     opprettet = LocalDateTime.parse("2020-01-01T00:00:00.000"),
@@ -554,9 +548,7 @@ class HentVedtakTidslinjeRouteTest {
                     opprettetTidspunkt = LocalDate.of(2024, 2, 1).atStartOfDay(),
                 )
                 vedtakRepo.lagre(opphor)
-                val arenaClient = mockk<ArenaClient>()
-                coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(emptyList())
-                val vedtakService = HentVedtakTidslinjeService(vedtakRepo, arenaClient, fixedClock)
+                val vedtakService = HentVedtakTidslinjeService(vedtakRepo, ArenaFakeClient(), fixedClock)
                 val token = getGyldigToken()
                 testApplication {
                     configureTestApplication(
@@ -632,7 +624,7 @@ class HentVedtakTidslinjeRouteTest {
                         body =
                         """
                             {
-                                "ident": "12845678910",
+                                "ident": "${fnr.verdi}",
                                 "fom": "2024-01-01",
                                 "tom": "2024-12-31"
                             }
@@ -649,9 +641,7 @@ class HentVedtakTidslinjeRouteTest {
             withMigratedDb { testDataHelper ->
                 val tac = this
                 val vedtakRepo = testDataHelper.vedtakRepo
-                val arenaClient = mockk<ArenaClient>()
-                coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(emptyList())
-                val vedtakService = HentVedtakTidslinjeService(vedtakRepo, arenaClient, fixedClock)
+                val vedtakService = HentVedtakTidslinjeService(vedtakRepo, ArenaFakeClient(), fixedClock)
                 val token = getGyldigToken()
                 testApplication {
                     configureTestApplication(
@@ -679,7 +669,7 @@ class HentVedtakTidslinjeRouteTest {
                         body =
                         """
                         {
-                            "ident": "12845678910"
+                            "ident": "${Fnr.random().verdi}"
                         }
                         """.trimIndent(),
                     )
@@ -695,23 +685,20 @@ class HentVedtakTidslinjeRouteTest {
                 val tac = this
                 val sakRepo = testDataHelper.sakRepo
                 val vedtakRepo = testDataHelper.vedtakRepo
-                val fnr = Fnr.fromString("12845678910")
+                val fnr = Fnr.random()
                 val sak = SakMother.sak(
                     fnr = fnr,
                     opprettet = LocalDateTime.parse("2020-01-01T00:00:00.000"),
                 )
                 sakRepo.lagre(sak)
                 val tpVedtak = VedtakMother.tiltakspengerVedtak(
-                    vedtakId = "vedtakId",
                     sakId = sak.id,
                     virkningsperiode = 1.januar(2024) til 1.mars(2024),
                     rettighet = TiltakspengerVedtak.Rettighet.AVSLAG,
                     valgteHjemlerHarIkkeRettighet = listOf(TiltakspengerVedtak.ValgtHjemmelHarIkkeRettighet.FREMMET_FOR_SENT),
                 )
                 vedtakRepo.lagre(tpVedtak)
-                val arenaClient = mockk<ArenaClient>()
-                coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(emptyList())
-                val vedtakService = HentVedtakTidslinjeService(vedtakRepo, arenaClient, fixedClock)
+                val vedtakService = HentVedtakTidslinjeService(vedtakRepo, ArenaFakeClient(), fixedClock)
                 val token = getGyldigToken()
                 testApplication {
                     configureTestApplication(
@@ -730,7 +717,7 @@ class HentVedtakTidslinjeRouteTest {
                                           "tidslinje": [],
                                           "alleVedtak": [
                                             {
-                                              "vedtakId": "vedtakId",
+                                              "vedtakId": "${tpVedtak.vedtakId}",
                                               "rettighet": "AVSLAG",
                                               "periode": {
                                                 "fraOgMed": "2024-01-01",
@@ -754,8 +741,8 @@ class HentVedtakTidslinjeRouteTest {
                                           ],
                                           "vedtakFraArena": [],
                                           "sak": {
-                                            "sakId": "sak_01ARZ3NDEKTSV4RRFFQ69G5FAV",
-                                            "saksnummer": "202401011001",
+                                            "sakId": "${sak.id}",
+                                            "saksnummer": "${sak.saksnummer.verdi}",
                                             "kilde": "TPSAK",
                                             "status": "Løpende",
                                             "opprettetDato": "2020-01-01T00:00:00"
@@ -768,7 +755,7 @@ class HentVedtakTidslinjeRouteTest {
                         body =
                         """
                         {
-                            "ident": "12845678910",
+                            "ident": "${fnr.verdi}",
                             "fom": "2023-01-01",
                             "tom": "2024-12-31"
                         }
@@ -786,21 +773,18 @@ class HentVedtakTidslinjeRouteTest {
                 val tac = this
                 val sakRepo = testDataHelper.sakRepo
                 val vedtakRepo = testDataHelper.vedtakRepo
-                val fnr = Fnr.fromString("12845678910")
+                val fnr = Fnr.random()
                 val sak = SakMother.sak(
                     fnr = fnr,
                     opprettet = LocalDateTime.parse("2020-01-01T00:00:00.000"),
                 )
                 sakRepo.lagre(sak)
                 val tpVedtak = VedtakMother.tiltakspengerVedtak(
-                    vedtakId = "vedtakId",
                     sakId = sak.id,
                     virkningsperiode = 1.januar(2024) til 1.mars(2024),
                 )
                 vedtakRepo.lagre(tpVedtak)
-                val arenaClient = mockk<ArenaClient>()
-                coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(emptyList())
-                val vedtakService = HentVedtakTidslinjeService(vedtakRepo, arenaClient, fixedClock)
+                val vedtakService = HentVedtakTidslinjeService(vedtakRepo, ArenaFakeClient(), fixedClock)
                 val token = getGyldigToken()
                 testApplication {
                     configureTestApplication(
@@ -818,7 +802,7 @@ class HentVedtakTidslinjeRouteTest {
                                         {
                                           "tidslinje": [
                                             {
-                                              "vedtakId": "vedtakId",
+                                              "vedtakId": "${tpVedtak.vedtakId}",
                                               "rettighet": "TILTAKSPENGER",
                                               "periode": {
                                                 "fraOgMed": "2024-01-01",
@@ -845,7 +829,7 @@ class HentVedtakTidslinjeRouteTest {
                                           ],
                                           "alleVedtak": [
                                             {
-                                              "vedtakId": "vedtakId",
+                                              "vedtakId": "${tpVedtak.vedtakId}",
                                               "rettighet": "TILTAKSPENGER",
                                               "periode": {
                                                 "fraOgMed": "2024-01-01",
@@ -872,8 +856,8 @@ class HentVedtakTidslinjeRouteTest {
                                           ],
                                           "vedtakFraArena": [],
                                           "sak": {
-                                            "sakId": "sak_01ARZ3NDEKTSV4RRFFQ69G5FAV",
-                                            "saksnummer": "202401011001",
+                                            "sakId": "${sak.id}",
+                                            "saksnummer": "${sak.saksnummer.verdi}",
                                             "kilde": "TPSAK",
                                             "status": "Løpende",
                                             "opprettetDato": "2020-01-01T00:00:00"
@@ -886,7 +870,7 @@ class HentVedtakTidslinjeRouteTest {
                         body =
                         """
                         {
-                            "ident": "12845678910"
+                            "ident": "${fnr.verdi}"
                         }
                         """.trimIndent(),
                     )
@@ -900,12 +884,8 @@ class HentVedtakTidslinjeRouteTest {
         with(TestApplicationContext()) {
             val tac = this
             val token = getGyldigToken()
-            val vedtakService = mockk<HentVedtakTidslinjeService>(relaxed = true)
             testApplication {
-                configureTestApplication(
-                    hentVedtakTidslinjeService = vedtakService,
-                    texasClient = tac.texasClient,
-                )
+                configureTestApplication(texasClient = tac.texasClient)
                 defaultRequestWithAssertions(
                     HttpMethod.POST,
                     "/vedtak/tidslinje",
@@ -938,12 +918,8 @@ class HentVedtakTidslinjeRouteTest {
         with(TestApplicationContext()) {
             val tac = this
             val token = getGyldigToken()
-            val vedtakService = mockk<HentVedtakTidslinjeService>(relaxed = true)
             testApplication {
-                configureTestApplication(
-                    hentVedtakTidslinjeService = vedtakService,
-                    texasClient = tac.texasClient,
-                )
+                configureTestApplication(texasClient = tac.texasClient)
                 defaultRequestWithAssertions(
                     HttpMethod.POST,
                     "/vedtak/tidslinje",
@@ -976,12 +952,8 @@ class HentVedtakTidslinjeRouteTest {
         with(TestApplicationContext()) {
             val tac = this
             val token = getGyldigToken()
-            val vedtakService = mockk<HentVedtakTidslinjeService>(relaxed = true)
             testApplication {
-                configureTestApplication(
-                    hentVedtakTidslinjeService = vedtakService,
-                    texasClient = tac.texasClient,
-                )
+                configureTestApplication(texasClient = tac.texasClient)
                 defaultRequestWithAssertions(
                     HttpMethod.POST,
                     "/vedtak/tidslinje",
@@ -1014,12 +986,8 @@ class HentVedtakTidslinjeRouteTest {
         with(TestApplicationContext()) {
             val tac = this
             val token = getGyldigToken()
-            val vedtakService = mockk<HentVedtakTidslinjeService>(relaxed = true)
             testApplication {
-                configureTestApplication(
-                    hentVedtakTidslinjeService = vedtakService,
-                    texasClient = tac.texasClient,
-                )
+                configureTestApplication(texasClient = tac.texasClient)
                 defaultRequestWithAssertions(
                     HttpMethod.POST,
                     "/vedtak/tidslinje",
@@ -1108,8 +1076,7 @@ class HentVedtakTidslinjeRouteTest {
     fun `arena feiler - svarer 500 server_feil`() {
         with(TestApplicationContext()) {
             val tac = this
-            val vedtakService = mockk<HentVedtakTidslinjeService>()
-            coEvery { vedtakService.hentVedtakTidslinje(any(), any()) } returns uventetStatusFeil()
+            val vedtakService = HentVedtakTidslinjeService(FakeVedtakRepo(), ArenaFakeClient(feiler = true), fixedClock)
             val token = getGyldigToken()
 
             testApplication {

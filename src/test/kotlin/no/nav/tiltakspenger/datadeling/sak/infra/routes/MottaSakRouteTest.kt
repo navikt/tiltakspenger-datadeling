@@ -5,15 +5,12 @@ import io.ktor.server.auth.authenticate
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
-import io.mockk.Runs
-import io.mockk.every
-import io.mockk.just
-import io.mockk.mockk
-import io.mockk.slot
-import io.mockk.verify
 import no.nav.tiltakspenger.datadeling.Systembruker
 import no.nav.tiltakspenger.datadeling.Systembrukerrolle
 import no.nav.tiltakspenger.datadeling.Systembrukerroller
+import no.nav.tiltakspenger.datadeling.fakes.FakeBehandlingRepo
+import no.nav.tiltakspenger.datadeling.fakes.FakeSakRepo
+import no.nav.tiltakspenger.datadeling.fakes.FakeVedtakRepo
 import no.nav.tiltakspenger.datadeling.infra.jacksonSerialization
 import no.nav.tiltakspenger.datadeling.infra.setupAuthentication
 import no.nav.tiltakspenger.datadeling.sak.MottaSakService
@@ -48,13 +45,21 @@ class MottaSakRouteTest {
         }
     """.trimIndent()
 
+    private fun lagSakRepo(): Pair<SakRepo, MutableList<Sak>> {
+        val lagrede = mutableListOf<Sak>()
+        val repo = object : SakRepo by FakeSakRepo(FakeVedtakRepo(), FakeBehandlingRepo()) {
+            override fun lagre(sak: Sak) {
+                lagrede.add(sak)
+            }
+        }
+        return repo to lagrede
+    }
+
     @Test
     fun `motta sak - gyldig request - lagrer og svarer 200`() {
         with(TestApplicationContext()) {
             val tac = this
-            val sakRepo = mockk<SakRepo>()
-            val lagret = slot<Sak>()
-            every { sakRepo.lagre(capture(lagret)) } just Runs
+            val (sakRepo, lagrede) = lagSakRepo()
 
             val token = leggTilSystembruker(listOf(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER))
 
@@ -63,8 +68,7 @@ class MottaSakRouteTest {
                 postSak(token, gyldigBody, ForventetRespons(status = 200, body = ForventetBody.Tom))
             }
 
-            verify(exactly = 1) { sakRepo.lagre(any()) }
-            lagret.captured shouldBe Sak(
+            lagrede.single() shouldBe Sak(
                 id = SakId.fromString("sak_01ARZ3NDEKTSV4RRFFQ69G5FAV"),
                 fnr = Fnr.fromString("12845678910"),
                 saksnummer = Saksnummer("202401011001"),
@@ -77,7 +81,7 @@ class MottaSakRouteTest {
     fun `motta sak - mangler rolle - svarer 403 med strukturert feilmelding`() {
         with(TestApplicationContext()) {
             val tac = this
-            val sakRepo = mockk<SakRepo>()
+            val (sakRepo, lagrede) = lagSakRepo()
             val token = leggTilSystembruker(listOf(Systembrukerrolle.LES_VEDTAK))
 
             testApplication {
@@ -100,7 +104,7 @@ class MottaSakRouteTest {
                 )
             }
 
-            verify(exactly = 0) { sakRepo.lagre(any()) }
+            lagrede shouldBe emptyList()
         }
     }
 
@@ -108,8 +112,9 @@ class MottaSakRouteTest {
     fun `motta sak - repo kaster - svarer 500 med strukturert feilmelding`() {
         with(TestApplicationContext()) {
             val tac = this
-            val sakRepo = mockk<SakRepo>()
-            every { sakRepo.lagre(any()) } throws RuntimeException("databasen er nede")
+            val sakRepo = object : SakRepo by FakeSakRepo(FakeVedtakRepo(), FakeBehandlingRepo()) {
+                override fun lagre(sak: Sak) = throw RuntimeException("databasen er nede")
+            }
 
             val token = leggTilSystembruker(listOf(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER))
 
@@ -139,7 +144,7 @@ class MottaSakRouteTest {
     fun `motta sak - misformet json - svarer 400`() {
         with(TestApplicationContext()) {
             val tac = this
-            val sakRepo = mockk<SakRepo>()
+            val (sakRepo, lagrede) = lagSakRepo()
             val token = leggTilSystembruker(listOf(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER))
 
             testApplication {
@@ -147,7 +152,7 @@ class MottaSakRouteTest {
                 postSak(token, """{"id":"bare-tull"}""", ForventetRespons(status = 400))
             }
 
-            verify(exactly = 0) { sakRepo.lagre(any()) }
+            lagrede shouldBe emptyList()
         }
     }
 

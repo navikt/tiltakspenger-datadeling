@@ -6,24 +6,21 @@ import no.nav.tiltakspenger.datadeling.testdata.MeldeperiodeMother
 import no.nav.tiltakspenger.datadeling.testdata.SakMother
 import no.nav.tiltakspenger.datadeling.testutils.shouldBeCloseTo
 import no.nav.tiltakspenger.datadeling.testutils.withMigratedDb
-import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.enUkeEtterFixedClock
 import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.libs.periode.Periode
 import org.junit.jupiter.api.Test
 
 class GodkjentMeldekortbehandlingRepoTest {
-    val sakId = SakId.random()
-
     @Test
     fun `kan lagre og hente godkjent meldekort`() {
         withMigratedDb { testDataHelper ->
             val sakRepo = testDataHelper.sakRepo
             val godkjentMeldekortRepo = testDataHelper.godkjentMeldekortRepo
             val meldeperiodeRepo = testDataHelper.meldeperiodeRepo
-            val sak = SakMother.sak(id = sakId.toString())
+            val sak = SakMother.sak()
             sakRepo.lagre(sak)
-            val meldeperiode = MeldeperiodeMother.meldeperiode(sakId = sakId)
+            val meldeperiode = MeldeperiodeMother.meldeperiode(sakId = sak.id)
             meldeperiodeRepo.lagre(listOf(meldeperiode))
 
             val godkjentMeldekort = MeldekortMother.godkjentMeldekort(meldeperiode)
@@ -50,9 +47,9 @@ class GodkjentMeldekortbehandlingRepoTest {
             val sakRepo = testDataHelper.sakRepo
             val godkjentMeldekortRepo = testDataHelper.godkjentMeldekortRepo
             val meldeperiodeRepo = testDataHelper.meldeperiodeRepo
-            val sak = SakMother.sak(id = sakId.toString())
+            val sak = SakMother.sak()
             sakRepo.lagre(sak)
-            val meldeperiode = MeldeperiodeMother.meldeperiode(sakId = sakId)
+            val meldeperiode = MeldeperiodeMother.meldeperiode(sakId = sak.id)
             meldeperiodeRepo.lagre(listOf(meldeperiode))
 
             val godkjentMeldekort = MeldekortMother.godkjentMeldekort(meldeperiode)
@@ -100,10 +97,10 @@ class GodkjentMeldekortbehandlingRepoTest {
     fun `kan lagre godkjent meldekort selv om tilhørende meldeperiode ikke er lagret`() {
         withMigratedDb { testDataHelper ->
             val sakRepo = testDataHelper.sakRepo
-            val sak = SakMother.sak(id = sakId.toString())
+            val sak = SakMother.sak()
             sakRepo.lagre(sak)
             val godkjentMeldekortRepo = testDataHelper.godkjentMeldekortRepo
-            val meldeperiode = MeldeperiodeMother.meldeperiode(sakId = sakId)
+            val meldeperiode = MeldeperiodeMother.meldeperiode(sakId = sak.id)
 
             val godkjentMeldekort = MeldekortMother.godkjentMeldekort(meldeperiode)
 

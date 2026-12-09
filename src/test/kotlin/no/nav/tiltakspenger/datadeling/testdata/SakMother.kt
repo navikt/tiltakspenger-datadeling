@@ -6,13 +6,17 @@ import no.nav.tiltakspenger.libs.common.Saksnummer
 import no.nav.tiltakspenger.libs.common.fixedClock
 import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
+import no.nav.tiltakspenger.libs.common.random
 import java.time.LocalDateTime
+import java.util.concurrent.atomic.AtomicLong
 
 object SakMother {
+    private val saksnummerTeller = AtomicLong(202401011000L)
+
     fun sak(
-        id: String = "sak_01ARZ3NDEKTSV4RRFFQ69G5FAV",
-        saksnummer: String = "202401011001",
-        fnr: Fnr = Fnr.fromString("12845678901"),
+        id: String = SakId.random().toString(),
+        saksnummer: String = saksnummerTeller.incrementAndGet().toString(),
+        fnr: Fnr = Fnr.random(),
         opprettet: LocalDateTime = nå(fixedClock),
     ): Sak = Sak(
         id = SakId.fromString(id),
