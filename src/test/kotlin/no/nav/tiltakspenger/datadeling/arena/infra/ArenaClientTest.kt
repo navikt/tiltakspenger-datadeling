@@ -400,7 +400,7 @@ class ArenaClientTest {
     fun `transportfeil gir IngenRespons`() {
         runTest {
             val fakeTransport = FakeHttpTransport().apply {
-                leggIKøKast(IOException("connection reset"))
+                leggIKøException(IOException("connection reset"))
             }
             val arenaClient = ArenaHttpClient(
                 baseUrl = "http://arena",

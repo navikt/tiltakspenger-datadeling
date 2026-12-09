@@ -10,6 +10,7 @@ import no.nav.tiltakspenger.libs.ktor.common.oppstart.Miljøverdi
 import no.nav.tiltakspenger.libs.ktor.common.oppstart.Task
 import no.nav.tiltakspenger.libs.ktor.common.oppstart.prometheusMeterRegistry
 import no.nav.tiltakspenger.libs.ktor.common.oppstart.startApp
+import no.nav.tiltakspenger.libs.logging.maskert
 import no.nav.tiltakspenger.libs.tid.zoneIdOslo
 import java.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -41,7 +42,8 @@ fun start(
     isNais: Boolean = Configuration.isNais(),
 ) {
     Thread.setDefaultUncaughtExceptionHandler { _, e ->
-        log.error(e) { e.message }
+        log.error(e.maskert()) { "Ufanget feil i tråd." }
+        applicationContext.sikkerlogg.error(e) { "Ufanget feil i tråd: ${e.message}" }
     }
 
     startApp(

@@ -18,6 +18,8 @@ import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.libs.ktor.common.respond500InternalServerError
 import no.nav.tiltakspenger.libs.ktor.common.withBody
+import no.nav.tiltakspenger.libs.logging.Sikkerlogg
+import no.nav.tiltakspenger.libs.logging.maskert
 import no.nav.tiltakspenger.libs.periode.PeriodeDTO
 import java.time.Clock
 import java.time.LocalDateTime
@@ -34,7 +36,8 @@ fun Route.mottaNyttVedtakRoute(
         medSystembruker(Systembrukerrolle.LAGRE_TILTAKSPENGER_HENDELSER) { systembruker ->
             call.withBody<NyttVedtakRequestDTO> { body ->
                 val vedtak = Either.catch { body.toDomain(clock) }.getOrElse {
-                    log.error(it) { "Systembruker ${systembruker.klientnavn} fikk exception mot POST /vedtak" }
+                    log.error(it.maskert()) { "Systembruker ${systembruker.klientnavn} fikk exception mot POST /vedtak" }
+                    Sikkerlogg.error(it) { "Systembruker ${systembruker.klientnavn} fikk exception mot POST /vedtak" }
                     call.respond(HttpStatusCode.BadRequest)
                     return@withBody
                 }

@@ -1,7 +1,6 @@
 package no.nav.tiltakspenger.datadeling.vedtak.infra.routes
 
 import io.ktor.server.testing.testApplication
-import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.mockk
 import no.nav.tiltakspenger.datadeling.Kilde
@@ -30,7 +29,6 @@ import no.nav.tiltakspenger.libs.ktor.test.common.ForventetRespons
 import no.nav.tiltakspenger.libs.ktor.test.common.defaultRequestWithAssertions
 import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.libs.periode.til
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.Clock
 import java.time.Instant
@@ -39,13 +37,7 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 
 class HentSakRouteTest {
-    private val arenaClient = mockk<ArenaClient>()
     private val testClock = Clock.fixed(Instant.parse("2024-02-15T12:00:00Z"), ZoneOffset.UTC)
-
-    @BeforeEach
-    fun setup() {
-        clearMocks(arenaClient)
-    }
 
     @Test
     fun `hent sak - har tom sak i TPSAK - returnerer 404`() {
@@ -61,6 +53,7 @@ class HentSakRouteTest {
                     opprettet = LocalDateTime.parse("2024-01-15T10:30:00"),
                 )
                 sakRepo.lagre(sak)
+                val arenaClient = mockk<ArenaClient>()
                 coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(emptyList())
                 val hentSakService = HentSakService(testDataHelper.hentSakRepo, arenaClient, testClock)
                 val token = getGyldigToken()
@@ -124,6 +117,7 @@ class HentSakRouteTest {
                         omgjørRammevedtakId = "soknadsvedtak",
                     ),
                 )
+                val arenaClient = mockk<ArenaClient>()
                 coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(emptyList())
                 val hentSakService = HentSakService(testDataHelper.hentSakRepo, arenaClient, testClock)
                 val token = getGyldigToken()
@@ -227,6 +221,7 @@ class HentSakRouteTest {
                         opprettetTidspunkt = LocalDateTime.parse("2024-02-01T12:00:00"),
                     ),
                 )
+                val arenaClient = mockk<ArenaClient>()
                 coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(emptyList())
                 val hentSakService = HentSakService(testDataHelper.hentSakRepo, arenaClient, testClock)
                 val token = getGyldigToken()
@@ -298,6 +293,7 @@ class HentSakRouteTest {
                         status = "Aktiv",
                     ),
                 )
+                val arenaClient = mockk<ArenaClient>()
                 coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(listOf(arenaVedtak))
                 val hentSakService = HentSakService(testDataHelper.hentSakRepo, arenaClient, testClock)
                 val token = getGyldigToken()
@@ -343,6 +339,7 @@ class HentSakRouteTest {
         with(TestApplicationContext()) {
             withMigratedDb { testDataHelper ->
                 val tac = this
+                val arenaClient = mockk<ArenaClient>()
                 coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(emptyList())
                 val hentSakService = HentSakService(testDataHelper.hentSakRepo, arenaClient, testClock)
                 val token = getGyldigToken()
@@ -375,6 +372,7 @@ class HentSakRouteTest {
         with(TestApplicationContext()) {
             withMigratedDb { testDataHelper ->
                 val tac = this
+                val arenaClient = mockk<ArenaClient>()
                 coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(emptyList())
                 val hentSakService = HentSakService(testDataHelper.hentSakRepo, arenaClient, testClock)
                 val token = getGyldigToken()
@@ -407,6 +405,7 @@ class HentSakRouteTest {
         with(TestApplicationContext()) {
             withMigratedDb { testDataHelper ->
                 val tac = this
+                val arenaClient = mockk<ArenaClient>()
                 coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(emptyList())
                 val hentSakService = HentSakService(testDataHelper.hentSakRepo, arenaClient, testClock)
                 val token = getTokenMedFeilRolle()
@@ -439,6 +438,7 @@ class HentSakRouteTest {
         with(TestApplicationContext()) {
             withMigratedDb { testDataHelper ->
                 val tac = this
+                val arenaClient = mockk<ArenaClient>()
                 coEvery { arenaClient.hentVedtak(any(), any()) } returns uventetStatusFeil()
                 val hentSakService = HentSakService(testDataHelper.hentSakRepo, arenaClient, testClock)
                 val token = getGyldigToken()

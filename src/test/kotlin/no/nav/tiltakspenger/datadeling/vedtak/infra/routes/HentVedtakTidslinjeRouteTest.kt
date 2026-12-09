@@ -6,7 +6,6 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
-import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.mockk
 import no.nav.tiltakspenger.datadeling.Kilde
@@ -44,19 +43,12 @@ import no.nav.tiltakspenger.libs.ktor.test.common.defaultRequestWithAssertions
 import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.libs.periode.til
 import no.nav.tiltakspenger.libs.satser.Satser
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
 
 class HentVedtakTidslinjeRouteTest {
     private val satser2024 = Satser.sats(1.januar(2024))
-    private val arenaClient = mockk<ArenaClient>()
-
-    @BeforeEach
-    fun setup() {
-        clearMocks(arenaClient)
-    }
 
     @Test
     fun `hent tidslinje og vedtak - har to innvilgelser, stans og avslag, et arenavedtak - riktig respons`() {
@@ -146,6 +138,7 @@ class HentVedtakTidslinjeRouteTest {
                         status = "Aktiv",
                     ),
                 )
+                val arenaClient = mockk<ArenaClient>()
                 coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(listOf(arenaVedtak))
                 val vedtakService = HentVedtakTidslinjeService(vedtakRepo, arenaClient, fixedClock)
                 val token = getGyldigToken()
@@ -465,6 +458,7 @@ class HentVedtakTidslinjeRouteTest {
                         status = "Aktiv",
                     ),
                 )
+                val arenaClient = mockk<ArenaClient>()
                 coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(listOf(arenaVedtak))
                 val vedtakService = HentVedtakTidslinjeService(vedtakRepo, arenaClient, fixedClock)
                 val token = getGyldigToken()
@@ -560,6 +554,7 @@ class HentVedtakTidslinjeRouteTest {
                     opprettetTidspunkt = LocalDate.of(2024, 2, 1).atStartOfDay(),
                 )
                 vedtakRepo.lagre(opphor)
+                val arenaClient = mockk<ArenaClient>()
                 coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(emptyList())
                 val vedtakService = HentVedtakTidslinjeService(vedtakRepo, arenaClient, fixedClock)
                 val token = getGyldigToken()
@@ -654,6 +649,7 @@ class HentVedtakTidslinjeRouteTest {
             withMigratedDb { testDataHelper ->
                 val tac = this
                 val vedtakRepo = testDataHelper.vedtakRepo
+                val arenaClient = mockk<ArenaClient>()
                 coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(emptyList())
                 val vedtakService = HentVedtakTidslinjeService(vedtakRepo, arenaClient, fixedClock)
                 val token = getGyldigToken()
@@ -713,6 +709,7 @@ class HentVedtakTidslinjeRouteTest {
                     valgteHjemlerHarIkkeRettighet = listOf(TiltakspengerVedtak.ValgtHjemmelHarIkkeRettighet.FREMMET_FOR_SENT),
                 )
                 vedtakRepo.lagre(tpVedtak)
+                val arenaClient = mockk<ArenaClient>()
                 coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(emptyList())
                 val vedtakService = HentVedtakTidslinjeService(vedtakRepo, arenaClient, fixedClock)
                 val token = getGyldigToken()
@@ -801,6 +798,7 @@ class HentVedtakTidslinjeRouteTest {
                     virkningsperiode = 1.januar(2024) til 1.mars(2024),
                 )
                 vedtakRepo.lagre(tpVedtak)
+                val arenaClient = mockk<ArenaClient>()
                 coEvery { arenaClient.hentVedtak(any(), any()) } returns suksessRespons(emptyList())
                 val vedtakService = HentVedtakTidslinjeService(vedtakRepo, arenaClient, fixedClock)
                 val token = getGyldigToken()

@@ -34,7 +34,6 @@ import java.time.Instant
 import java.time.LocalDateTime
 
 class HentVedtakDetaljerRouteAutentiseringTest {
-    private val texasMock = mockk<TexasClient>()
     private val vedtakRequestBody = """
         {
             "ident": "12845678910",
@@ -112,6 +111,7 @@ class HentVedtakDetaljerRouteAutentiseringTest {
     fun `post med utgått token skal gi 401`() {
         with(TestApplicationContext()) {
             val tac = this
+            val texasMock = mockk<TexasClient>()
             val token = tac.jwtGenerator.createJwtForSystembruker(
                 roles = listOf("les-vedtak"),
                 expiresAt = Instant.now(fixedClock).minusSeconds(60),
@@ -139,6 +139,7 @@ class HentVedtakDetaljerRouteAutentiseringTest {
     fun `post med feil issuer token skal gi 401`() {
         with(TestApplicationContext()) {
             val tac = this
+            val texasMock = mockk<TexasClient>()
             val token = tac.jwtGenerator.createJwtForSystembruker(
                 issuer = "feilIssuer",
                 roles = listOf("les-vedtak"),
@@ -166,6 +167,7 @@ class HentVedtakDetaljerRouteAutentiseringTest {
     fun `post med feil audience token skal gi 401`() {
         with(TestApplicationContext()) {
             val tac = this
+            val texasMock = mockk<TexasClient>()
             val token = tac.jwtGenerator.createJwtForSystembruker(
                 audience = "feilAudience",
                 roles = listOf("les-vedtak"),

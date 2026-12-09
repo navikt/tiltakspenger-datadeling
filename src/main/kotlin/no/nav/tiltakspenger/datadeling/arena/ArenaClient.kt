@@ -1,6 +1,7 @@
 package no.nav.tiltakspenger.datadeling.arena
 
 import arrow.core.Either
+import no.nav.tiltakspenger.libs.common.Loggmaskert
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.httpklient.HttpKlientError
 import no.nav.tiltakspenger.libs.httpklient.HttpKlientResponse
@@ -16,11 +17,15 @@ interface ArenaClient {
     suspend fun hentUtbetalingshistorikk(req: ArenaForespørsel): Either<HttpKlientError, HttpKlientResponse<List<ArenaUtbetalingshistorikk>>>
     suspend fun hentUtbetalingshistorikkDetaljer(req: ArenaUtbetalingshistorikkDetaljerForespørsel): Either<HttpKlientError, HttpKlientResponse<ArenaUtbetalingshistorikkDetaljer>>
 
+    /**
+     * Forespørsel mot Arena med fødselsnummer og periode.
+     * Maskerer [ident] i `toString()` fordi den er en personopplysning som ikke skal havne i vanlig logg.
+     */
     data class ArenaForespørsel(
         val ident: String,
         val fom: LocalDate,
         val tom: LocalDate,
-    ) {
+    ) : Loggmaskert {
         /**
          * [ident] er PII og skal ikke bli med om noen logger hele objektet.
          * Samme maskering som [Fnr].
