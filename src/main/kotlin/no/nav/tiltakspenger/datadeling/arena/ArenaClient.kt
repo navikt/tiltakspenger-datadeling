@@ -1,8 +1,8 @@
 package no.nav.tiltakspenger.datadeling.arena
 
 import arrow.core.Either
-import no.nav.tiltakspenger.libs.common.Loggmaskert
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
+import no.nav.tiltakspenger.libs.common.personopplysning.Personopplysning
 import no.nav.tiltakspenger.libs.httpklient.HttpKlientError
 import no.nav.tiltakspenger.libs.httpklient.HttpKlientResponse
 import no.nav.tiltakspenger.libs.periode.Periode
@@ -25,7 +25,9 @@ interface ArenaClient {
         val ident: String,
         val fom: LocalDate,
         val tom: LocalDate,
-    ) : Loggmaskert {
+    ) : Personopplysning {
+        override fun begrunnelse(): String = "Inneholder fødselsnummer som identifiserer personen, og perioden det spørres etter opplysninger for i Arena."
+
         /**
          * [ident] er PII og skal ikke bli med om noen logger hele objektet.
          * Samme maskering som [Fnr].
