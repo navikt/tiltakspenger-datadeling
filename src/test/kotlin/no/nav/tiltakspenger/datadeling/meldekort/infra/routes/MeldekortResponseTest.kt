@@ -3,8 +3,10 @@ package no.nav.tiltakspenger.datadeling.meldekort.infra.routes
 import io.kotest.matchers.shouldBe
 import no.nav.tiltakspenger.datadeling.meldekort.GodkjentMeldekortIKjede
 import no.nav.tiltakspenger.datadeling.meldekort.Meldekortoversikt
+import no.nav.tiltakspenger.datadeling.meldekort.Meldeperiode
 import no.nav.tiltakspenger.datadeling.testdata.MeldekortMother
 import no.nav.tiltakspenger.datadeling.testdata.MeldeperiodeMother
+import no.nav.tiltakspenger.libs.dato.desember
 import no.nav.tiltakspenger.libs.satser.Satser
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -22,6 +24,7 @@ class MeldekortResponseTest {
         korrigert: Boolean = false,
         totalDifferanse: Int? = null,
         barnetillegg: Boolean = true,
+        meldeperiode: Meldeperiode = this.meldeperiode,
     ): Meldekortoversikt {
         val behandling = MeldekortMother.godkjentMeldekort(
             meldeperiode = meldeperiode,
@@ -69,6 +72,18 @@ class MeldekortResponseTest {
 
         medBarnetillegg.satsBarnetillegg shouldBe Satser.sats(meldeperiode.tilOgMed).satsBarnetillegg
         utenBarnetillegg.satsBarnetillegg shouldBe null
+    }
+
+    @Test
+    fun `meldekort over årsskiftet viser satsene for siste dag i perioden`() {
+        val periodeOverÅrsskiftet = MeldeperiodeMother.meldeperiode(
+            periode = MeldeperiodeMother.periode(fraSisteMandagFor = 21.desember(2026)),
+        )
+
+        val respons = oversikt(meldeperiode = periodeOverÅrsskiftet).toMeldekortResponse().godkjenteMeldekort.single()
+
+        respons.sats shouldBe 327
+        respons.satsBarnetillegg shouldBe 58
     }
 
     @Test

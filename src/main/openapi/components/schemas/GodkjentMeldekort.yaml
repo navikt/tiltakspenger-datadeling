@@ -37,9 +37,11 @@ properties:
   sats:
     type: integer
     format: int32
+    description: Ordinær dagsats som gjelder siste dag i meldeperioden.
   satsBarnetillegg:
     type: [integer, "null"]
     format: int32
+    description: "Dagsats per barn som gjelder siste dag i meldeperioden, hvis vedtaket har barnetillegg."
   korrigering:
     type: [object, "null"]
     properties:

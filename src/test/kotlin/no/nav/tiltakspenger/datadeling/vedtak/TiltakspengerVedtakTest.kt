@@ -4,6 +4,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import no.nav.tiltakspenger.datadeling.testdata.VedtakMother
+import no.nav.tiltakspenger.libs.dato.desember
 import no.nav.tiltakspenger.libs.dato.januar
 import no.nav.tiltakspenger.libs.periode.til
 import no.nav.tiltakspenger.libs.satser.Satser
@@ -76,6 +77,19 @@ class TiltakspengerVedtakTest {
         val vedtak = VedtakMother.tiltakspengerVedtak(virkningsperiode = (10 til 20.januar(2024)))
 
         vedtak.getSatser(log, 15.januar(2024)) shouldBe Satser.sats(15.januar(2024))
+    }
+
+    @Test
+    fun `et løpende vedtak får nye satser 1 januar 2027 uten nytt vedtak`() {
+        val vedtak = VedtakMother.tiltakspengerVedtak(virkningsperiode = 1.desember(2026) til 31.januar(2027))
+
+        val førÅrsskiftet = vedtak.getSatser(log, 31.desember(2026))!!
+        førÅrsskiftet.sats shouldBe 312
+        førÅrsskiftet.satsBarnetillegg shouldBe 56
+
+        val etterÅrsskiftet = vedtak.getSatser(log, 1.januar(2027))!!
+        etterÅrsskiftet.sats shouldBe 327
+        etterÅrsskiftet.satsBarnetillegg shouldBe 58
     }
 
     @Test
